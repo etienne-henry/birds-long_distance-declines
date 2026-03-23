@@ -1,0 +1,20 @@
+# Temporary files
+
+*~
+*.tmp
+
+# Data
+
+data/
+
+# Old code
+
+analysis/old_code/
+
+# Figures
+
+figures/
+
+# Outputs
+
+outputs/

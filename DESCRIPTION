@@ -1,0 +1,15 @@
+Package: projectname
+Title: The Title of the Project
+Authors@R: c(
+    person(
+      given = "Etienne", 
+      family = "Henry", 
+      role = "aut",
+      email = "etienne.henry@cefe.cnrs.fr"))
+Description: A paragraph providing a full description of 
+    the project.
+License: GPL (>= 2)
+URL: https://github.com/etienne-henry/birds-long_distance-declines
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
