@@ -56,7 +56,7 @@
     sf::st_transform(crs = "ESRI:54009")
   
   ## Tracks points Mollweid projection
-  data_moll <-  sf::st_read(dsn="./data/ds_final_25MAY2022a.gpkg") |>
+  data_moll <-  sf::st_read(dsn="data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
     dplyr::select(fix, sensor,species = sps, population = final_ds_id,id, f_bio_yr, period = bhvr1, dt, year, yday) |>
     sf::st_transform(crs = "ESRI:54009")
   

@@ -1,34 +1,21 @@
-################ Title: 00_ERLoB extraction  ################ 
+# Extract demographic trends from the European Red List of Birds (2021) for populations for which we have tracking data
 
 ## Author: Etienne G. Henry
 ## Date: 15 November 2023
 
 # Initialization ----
 
-## Import library ----
+## Import species list ----
+sps_list <- read.csv2('data/00_raw_data/species/population_to_species.csv') |>
+  dplyr::pull(Latin)
 
-require(tidyverse)
-require(sf)
-require(countrycode)
-require(readxl)
+## Import population list ----
+populations_list2 <-  sf::st_read(dsn="./data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
+  dplyr::pull(final_ds_id) |>
+  unique()
 
-library(ggplot2)
-
-'%!in%' <- function(x,y)!('%in%'(x,y))
-
-## Import data set ----
-
-population_to_species <- read.csv2('./data/sps_list.csv')
-
-sps_list <- population_to_species$Latin
-populations_list <- scan("./data/populations_list.txt", what = "", quiet=TRUE)
-
-# Get ErLob: extract populations and population trends
-
-erlob_raw <- readxl::read_excel("./data/ERLoB_2021/ERLoB2021_final_master_tables_national&Europe.xlsx", sheet = "2021_Breeding_national")
-
-#length(unique(erlob_raw$`Species scientific name`))
-erlob_all <- readxl::read_excel("./data/ERLoB_2021/ERLoB2021_final_master_tables_national&Europe.xlsx", sheet = "2021_Breeding_national") |>
+## Import population trends from the ERLOB ----
+erlob_all <- readxl::read_excel("data/00_raw_data/ERLoB_2021/ERLoB2021_final_master_tables_national&Europe.xlsx", sheet = "2021_Breeding_national") |>
   dplyr::rename(ISO2 = "Country/territory", 
                 species = "Species scientific name",
                 sub_sp = "Subspecific population",
@@ -57,23 +44,21 @@ erlob_all <- readxl::read_excel("./data/ERLoB_2021/ERLoB2021_final_master_tables
                                                          ifelse(long_trend %in% c("U","UNK"), "Unknown", NA))))),
                 ISO2 = ifelse(ISO2 == "UK", "GB",ISO2)) 
 
-
+# Convert ISO2 to ISO3
 erlob_all <- erlob_all |>
-  dplyr::mutate(ISO3=countrycode::countrycode(erlob_all$ISO2, origin = 'iso2c', destination = 'iso3c')) 
+  dplyr::mutate(ISO3=countrycode::countrycode(erlob_all$ISO2, origin = 'iso2c', destination = 'iso3c'))  # Unknown codes: PTAC, PTMA, ESIC
 
 # Manual corrections
-erlob_all$ISO3[erlob_all$ISO2 == "XK"] <- "XXK"
+erlob_all$ISO3[erlob_all$ISO2 == "XK"] <- "XXK" # Kosovo
 erlob_all$short_period[erlob_all$ISO3 == "XXK"] <- "2007-2018"
 
-# erlob_all$short_period[erlob_all$ISO3 == "XXK"] <- "2006-2018"
-
-erlob_all$ISO3[erlob_all$ISO2 == "GIB"] <- "GIB"
+erlob_all$ISO3[erlob_all$ISO2 == "GIB"] <- "GIB" # Gibraltar
 erlob_all$ISO2[erlob_all$ISO2 == "GIB"] <- "GI"
 
-
+# Convert the species name into a population code: e.g., Merops apiaster from Portugal = Mer_api_PRT
 erlob_all <- erlob_all |>
   # 2 sps absent of our dataset and same code as "Acrocephalus paludicola" and "Phylloscopus trochilus"
-  dplyr::filter(species %!in% c("Acrocephalus palustris", "Phylloscopus trochiloides")) |>
+  dplyr::filter(!species %in% c("Acrocephalus palustris", "Phylloscopus trochiloides")) |>
   dplyr::mutate(sps = paste0(substr(species, start = 1, stop = 3),
                       "_",
                       substr(sub("^\\S+\\s+", '', species),
@@ -81,77 +66,32 @@ erlob_all <- erlob_all |>
                              stop = 3)),
        population = paste0(sps,"_",ISO3))
 
-
-# Short period trend
-erlob_all <- erlob_all |>
-  dplyr::filter(!is.na(short_trend))
-
+# Factor
 erlob_all$short_trend <- factor(erlob_all$short_trend,
                            levels=c("Increasing","Stable","Fluctuating","Decreasing","Unknown" ))
-
-
-erlob_track <- erlob_all |>
-  dplyr::filter(population %in% populations_list)
-
-erlob_track_short <- erlob_track |>
-  dplyr::select(population,ISO3,short_period,short_trend) |>
-  # Delete Cic_cic_DEU trend stable, keep increasing according to PECBMS data (from index 89 in 2004 to 179 in 2016)
-  
-  dplyr::filter(population != "Cic_cic_DEU" | short_trend != "Stable")
-
-#write.csv(erlob_track_short,"./data/erlob_track_short.csv",row.names = F)
-
-# Long period trend
-erlob_all <- erlob_all |>
-  dplyr::filter(!is.na(long_trend))
-
-
 erlob_all$long_trend <- factor(erlob_all$long_trend,
                                 levels=c("Increasing","Stable","Fluctuating","Decreasing","Unknown" ))
 
+## Filter the populations for which we have tracking data ----
 erlob_track <- erlob_all |>
-  dplyr::filter(population %in% populations_list)
+  dplyr::select(population,ISO3,short_period,short_trend,long_period,long_trend) |>
+  dplyr::filter(population %in% as.character(populations_list)) |>
+  # Delete Cic_cic_DEU trend stable, keep increasing according to PECBMS data (from index 89 in 2004 to 179 in 2016)
+  dplyr::filter(population != "Cic_cic_DEU" | short_trend != "Stable")
 
 
-erlob_track_long <- erlob_track |>
-  dplyr::select(population,long_period,long_trend)
+missing <- setdiff(populations_list, erlob_track$population)
 
-#write.csv(erlob_track_long,"./data/erlob_track_long.csv",row.names = F)
+cat(
+  sprintf(
+    "Number of populations: %d\nMissing populations: %s\n",
+    nrow(erlob_track),
+    if (length(missing) == 0) "None" else paste(missing, collapse = ", ")
+  )
+)
 
-rm(erlob_all, erlob_raw)
-
-setdiff(populations_list,erlob_track$population)
-
-
-# Absence of population trends from: 
-# - Ciconia ciconia KAL (Kaliningrad)
-# - Pandion haliaetus ITA (Italie)
-
-
-
-# Plot ----
-
-a <- erlob_track %>%
-  dplyr::select(population, short_trend, short_period) %>%
-  tidyr::separate(col = short_period, into = c("min", "max"), sep = "\\-")
-
-
-ggplot(a, aes(y=population))+
-  geom_linerange(aes(xmin=min,xmax=max,colour=factor(short_trend)),linetype=2)+
-  geom_point(aes(x=min,colour=factor(short_trend)),size=2)+
-  geom_point(aes(x=max,colour=factor(short_trend)),size=2)+
-  xlab("") + ylab("Populations")+
-  scale_color_manual(name = "Trends",values=c("#1a9641","#a6d96a","#f4a582","#ca0020","#999999"))+
-  theme_bw()+
-  theme(axis.text.y = element_text(size = 5,angle = 45),
-        axis.text.x = element_text(angle = 45, size = 8,vjust = 1, hjust=1))
-  
-
-
-
-rm(list = ls())
-graphics.off()
-
+# Save data
+write.csv(erlob_track,"data/01_derived_data/50_erlob_trends/erlob_trends.csv",row.names = F)
 
 
 

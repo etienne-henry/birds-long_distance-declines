@@ -13,3 +13,26 @@ URL: https://github.com/etienne-henry/birds-long_distance-declines
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
+
+Depends:
+    ggplot2
+Imports:
+    brms,
+    corrplot,
+    countrycode,
+    dggridR,
+    dplyr,
+    forcats,
+    ggpubr,
+    here,
+    lubridate,
+    magrittr,
+    purrr,
+    readr,
+    readxl,
+    sf,
+    StereoMorph,
+    tidybayes,
+    tidyr,
+    units,
+    utils

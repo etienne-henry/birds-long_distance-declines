@@ -1,133 +1,109 @@
 
-################ Title: 21_autumn_migration_distance ################ 
+# Title: Calculate the median migration distance of national populations from tracking data
 
 ## Author: Etienne G. Henry
 ## Date: 15 April 2023
 
 # Initialization ----
 
-## Import library ----
-{
-  library(sf)
-  library(lubridate)
-  library(ggpubr)
-  library(dplyr)
-  library(units)
-  library(dggridR)
-
-  
-  `%notin%` <- Negate(`%in%`)
-}
-
 ## Import raw data ----
 
-{
-  crs_proj <- "+proj=ortho +lat_0=18 +lon_0=10"
-  
-
-  ### THIS LAYER WAS CHANGED TO NOW FOLLOW DINERSTEIN ET AL. 2017 ###
-  sahara_arabian <- sf::st_read(dsn="./data/GIS_layers/sahara_arabian_desert_simple.shp") |>
-    st_transform(crs = "ESRI:54009")
-  
-  AE_flyway <- sf::st_read(dsn="./data/GIS_layers/st_area_50m.shp") |>
-    dplyr::rename(country = NAME)
-  
-  AE_flyway_p <- AE_flyway |>
-    st_transform(crs = crs_proj)
-  
-  data_moll <-  sf::st_read(dsn="./data/ds_final_25MAY2022a.gpkg") |>
-      dplyr::select(fix, sensor,species = sps,country, population = final_ds_id,id, f_bio_yr, period = bhvr1, dt, year, yday)
-
-  
-  #GET NESTS
-  all_nests <- sf::st_read(dsn="./data/Nests_GPS_PTT/All_nests_GPS-PTT_FINAL_Jun23.shp") |>
-    dplyr::filter(type %in% c("final_nest_1", "nest")) |>
-    dplyr::distinct()
-  
-  # Define the bounding box and projection for cropping
-  box <- c(xmin = -30, ymin = -36, xmax = 62, ymax = 74)
-  
-  # Construct and Mollweid projection
-  
-  grids_6 <- dgconstruct(res = 6) |>
-    dgearthgrid() |>
-    st_crop(box) |>
-    st_transform(crs = "ESRI:54009")
-  
-}
-
-
-# 1. Data processing ----
-
-## a. Correction nests ----
-
-{
-  all_nests$id_burst[all_nests$id_burst=="data_001_Cir_gal_ESP.a44787g_2009"] <- "data_001_Cir_gal_ESP.a44787_2009"
-  all_nests$id_burst[all_nests$id_burst=="data_001_Cir_gal_ESP.a80421g_2009"] <- "data_001_Cir_gal_ESP.a80421_2009"
-  all_nests$id_burst[all_nests$id_burst=="data_001_Cir_gal_ESP.a80422g_2008"] <- "data_001_Cir_gal_ESP.a80422_2008"
-  all_nests$id_burst[all_nests$id_burst=="data_001_Cir_gal_ESP.a80423g_2008"] <- "data_001_Cir_gal_ESP.a80423_2008"
-  all_nests$id_burst[all_nests$id_burst=="data_001_Cir_gal_ESP.a80423g_2011"] <- "data_001_Cir_gal_ESP.a80423_2011"
-  all_nests$id_burst[all_nests$id_burst=="data_001_Cir_gal_ESP.a80424g_2009"] <- "data_001_Cir_gal_ESP.a80424_2009"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a56810g_2010"] <- "data_002_Cir_gal_ITA.a56810_2010"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a56810Ag_2011"] <- "data_002_Cir_gal_ITA.a56810A_2011"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a56813g_2010"] <- "data_002_Cir_gal_ITA.a56813_2010"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a57007Ag_2013"] <- "data_002_Cir_gal_ITA.a57007A_2013"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a57007Ag_2014"] <- "data_002_Cir_gal_ITA.a57007A_2014"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a57007Ag_2015"] <- "data_002_Cir_gal_ITA.a57007A_2015"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a57007Ag_2016"] <- "data_002_Cir_gal_ITA.a57007A_2016"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a57007Ag_2017"] <- "data_002_Cir_gal_ITA.a57007A_2017"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a57007Ag_2018"] <- "data_002_Cir_gal_ITA.a57007A_2018"
-  all_nests$id_burst[all_nests$id_burst=="data_002_Cir_gal_ITA.a79938Ag_2013"] <- "data_002_Cir_gal_ITA.a79938A_2013"
-}
-
-## b. Correction winter tracks -----
-
-# Filter for tracks with very few points (<= 2 points)
-weak_tracks <- data_moll |>
-  dplyr::filter(period == "winter") |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n = n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr) 
-
-# Filter winter data to exclude weak tracks
-data_wint <- data_moll |>
-  dplyr::filter(period == "winter") |>
-  dplyr::rename(geometry = geom) |> 
-  dplyr::filter(!f_bio_yr %in% weak_tracks) 
-rm(weak_tracks)
-
-
-## c. Correction aut_mig tracks ----
-
-aut_mig <- data_moll |>
-  dplyr::filter(period == "aut_mig") |>
-  # Breeding
-  dplyr::filter(f_bio_yr !=  "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012" | yday >= 275 ) |>
+# Tracking data
+data_track <-  sf::st_read(dsn="data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
+      dplyr::select(fix, sensor,species = sps,country, population = final_ds_id,id, f_bio_yr, period = bhvr1, dt, year, yday) |>
   # No trends for Italian osprey and Kaliningrad white storks 
   dplyr::filter(population != "Pan_hal_ITA" & population != "Cic_cic_KAL")
 
+# Nests location
+all_nests <- sf::st_read(dsn="data/00_raw_data/Nests_GPS_PTT/All_nests_GPS-PTT_FINAL_Jun23.shp") |>
+    dplyr::filter(type %in% c("final_nest_1", "nest")) |>
+    dplyr::distinct()
+  
+# Define the bounding box and projection for cropping
+box <- c(xmin = -30, ymin = -36, xmax = 62, ymax = 74)
+  
+# Build discrete global hexagonal grids (resolution = 6, cell size 69,968km2) and Mollweid projection
+grids_6 <- dggridR::dgconstruct(res = 6) |>
+  dggridR::dgearthgrid() |>
+  sf::st_crop(box) |>
+  sf::st_transform(crs = "ESRI:54009")
+
+# 1. Data processing ----
+
+## a. Correction of nest IDs ----
+
+nests_c <- correct_nests(nests_location = all_nests)
+
+## b. Filtering winter tracks -----
+
+# Filter for tracks with very few points (<= 2 points)
+winter_tracks_r <- data_track |>
+  dplyr::filter(period == "winter") |>
+  sf::st_drop_geometry() |>
+  dplyr::group_by(f_bio_yr) |>
+  dplyr::summarise(n = dplyr::n()) |>
+  dplyr::filter(n <= 2) |>
+  dplyr::pull(f_bio_yr) 
+
+# Filter winter data to exclude tracks with < 3 points
+data_wint <- data_track |>
+  dplyr::filter(period == "winter") |>
+  dplyr::rename(geometry = geom) |> 
+  dplyr::filter(!f_bio_yr %in% winter_tracks_r) 
+
+cat("Number of winter tracks with < 3 points =",
+    length(winter_tracks_r))
+
+## c. Correction aut_mig tracks ----
+aut_mig <- data_track |>
+  dplyr::filter(period == "aut_mig") |>
+  # Remove breeding points
+  dplyr::filter(f_bio_yr !=  "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012" | yday >= 275 ) 
+
 # Filter for tracks that have 1 point
-weak_tracks <- aut_mig |>
+aut_tracks_r <- aut_mig |>
   sf::st_drop_geometry() |>
   dplyr::group_by(f_bio_yr) |>
   dplyr::summarise(n= n()) |>
   dplyr::filter(n <= 2) |>
   dplyr::pull(f_bio_yr)
 
-# n = 40 tracks
-aut_mig <- aut_mig |>
-  dplyr::filter(f_bio_yr %notin% weak_tracks)
-rm(weak_tracks)
+aut_mig_f <- aut_mig |>
+  dplyr::filter(!f_bio_yr %in% aut_tracks_r)
+
+cat("Number of winter tracks with < 3 points =",
+    length(aut_tracks_r))
 
 # Save flt points
-write_sf(obj = aut_mig,
-         dsn = "./processed_data/aut_mig/shape_hex/20_AM_flt_pts.shp",
+sf::write_sf(obj = aut_mig_f,
+         dsn = "data/01_derived_data/20_aut_mig/shape_hex/20_AM_flt_pts.shp",
          delete_layer = T) 
 
 
-# Complete track to calculate distance
+## d. Correction spr_mig tracks ----
+spr_mig <- data_track |>
+  dplyr::filter(period == "spr_mig")
+
+# Filter for tracks that have 1 point
+spr_tracks_r <- spr_mig |>
+  sf::st_drop_geometry() |>
+  dplyr::group_by(f_bio_yr) |>
+  dplyr::summarise(n= n()) |>
+  dplyr::filter(n <= 2) |>
+  dplyr::pull(f_bio_yr)
+
+# n = 35 tracks
+spr_mig_f <- spr_mig |>
+  dplyr::filter(!f_bio_yr %notin% spr_tracks_r)
+
+# Save flt points
+sf::write_sf(obj = spr_mig,
+         dsn = "data/01_derived_data/30_spr_mig/shape_hex/30_SM_flt_pts.shp",
+         delete_layer = T) 
+
+# 2. Complete track to calculate distance ---- 
+
+## 2.a. Autumn migration - winter ----
 
 # Initialize counters and data structures
 k <- 0
@@ -156,7 +132,7 @@ for (track_id in list_tracks) {
   track_wint <- data_moll |>
     dplyr::filter(period == "winter") |>
     dplyr::filter(f_bio_yr == track_id) |>
-    arrange(dt)
+    dplyr::arrange(dt)
   
   # Get the first point of wintering period
   point_wint <- track_wint[1,]
@@ -241,36 +217,12 @@ for (track_id in list_tracks) {
 
 # Save the final dataframe to a shp file
 
-write_sf(obj = data_mig_complete,
+sf::write_sf(obj = data_mig_complete,
          dsn = "./processed_data/aut_mig/distance/21_AM_pts_completed.shp",
          delete_layer = T) 
 
-## d. Correction spr_mig tracks ----
 
-spr_mig <- data_moll |>
-  dplyr::filter(period == "spr_mig")
-
-# Filter for tracks that have 1 point
-weak_tracks <- spr_mig |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n= n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr)
-
-# n = 35 tracks
-spr_mig <- spr_mig |>
-  dplyr::filter(f_bio_yr %notin% weak_tracks)
-rm(weak_tracks)
-
-# Save flt points
-write_sf(obj = spr_mig,
-         dsn = "./processed_data/spr_mig/shape_hex/30_SM_flt_pts.shp",
-         delete_layer = T) 
-
-
-## a. Complete track to calculate distance ----
-
+## 2.b. Winter - Spring migration ----
 
 # Initialize counters and data structures
 k <- 0
@@ -383,8 +335,8 @@ for (track_id in list_tracks) {
 
 # Save the final dataframe to a shp file
 
-write_sf(obj = data_mig_complete,
-         dsn = "./processed_data/spr_mig/distance/31_SM_pts_completed.shp",
+sf::write_sf(obj = data_mig_complete,
+         dsn = "data/01_derived_data/spr_mig/distance/31_SM_pts_completed.shp",
          delete_layer = T) 
 
 ## e. Compilation ----
@@ -398,8 +350,8 @@ full_cycle <- data_moll |>
   dplyr::pull(f_bio_yr)
 
 # Read in additional migration data (autumn and spring migration)
-data_mig_complete_AM <- st_read("./processed_data/20_aut_mig/distance/21_AM_pts_completed.shp")
-data_mig_complete_SM <- st_read("./processed_data/30_spr_mig/distance/31_SM_pts_completed.shp") 
+data_mig_complete_AM <- sf::st_read("./processed_data/20_aut_mig/distance/21_AM_pts_completed.shp")
+data_mig_complete_SM <- sf::st_read("./processed_data/30_spr_mig/distance/31_SM_pts_completed.shp") 
 
 # Combine autumn, winter, and spring data and filter for full migration cycles
 data_dist <- bind_rows(data_mig_complete_AM, data_wint, data_mig_complete_SM) |>
@@ -409,24 +361,6 @@ data_dist <- bind_rows(data_mig_complete_AM, data_wint, data_mig_complete_SM) |>
 rm(full_cycle_t,data_moll)
 
 
-# Define a function to create a migration line from the centroids
-make_line <- function(one_track, proj) {
-  df <- one_track |>
-    st_transform(crs = proj) %>%
-    dplyr::mutate(x = sf::st_coordinates(.)[, 1],
-                  y = sf::st_coordinates(.)[, 2]) |>
-    st_drop_geometry() |>
-    dplyr::arrange(id)  # Arrange by id for correct line order
-  
-  # Convert to sf object and create LINESTRING geometry
-  df_lines <- df |>
-    st_as_sf(coords = c("x", "y"), agr = "constant") |>
-    summarise(do_union = FALSE) |>
-    st_cast("LINESTRING")
-  
-  st_crs(df_lines) <- proj  # Set the projection for the line
-  return(df_lines)
-}
 
 # 2. Calculate distances ----
 
@@ -561,7 +495,7 @@ bad_tracks <- read.table("./processed_data/distance/remove_t.txt") |>
 # Filter for incomplete tracks or no wintering Pan_hal_POL
 
 df_dist_flt <- df_dist |>
-  dplyr::filter(f_bio_yr %notin% bad_tracks)
+  dplyr::filter(!f_bio_yr %in% bad_tracks)
 
 
 df_dist_med <- df_dist_flt |>
@@ -828,8 +762,3 @@ df_dist_med <- df_dist_med |> arrange(population)
   ggsave(plot = p, filename = fp, device = "png", width=7, height=6)
 }
 
-
-
-# End ----
-rm(list = ls())
-graphics.off()

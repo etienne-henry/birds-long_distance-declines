@@ -1,18 +1,13 @@
 ## Import library ----
 {
-  library(sf)
-  library(StereoMorph)
-  library(lubridate)
-  library(ggpubr)
-  library(dplyr)
-  library(units)
+
   `%notin%` <- Negate(`%in%`)
 }
 
 ## Import raw data ----
 
 
-data_moll <-  sf::st_read(dsn="./data/ds_final_25MAY2022a.gpkg") %>%
+data_moll <-  sf::st_read(dsn="data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
   dplyr::select(fix, sensor,species = sps,country, population = final_ds_id,id, f_bio_yr, period = bhvr1, dt, year, yday)
 
 erlob_trend_short <- read.csv("./data/ERLoB_2021/erlob_track_short.csv") %>%

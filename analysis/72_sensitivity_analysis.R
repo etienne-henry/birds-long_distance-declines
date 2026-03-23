@@ -1,5 +1,3 @@
-library(dplyr)
-
 fun_ETI95 <- function(x) bayestestR::ci(x,method = "ETI",ci = 0.95)
 
 fun_ETI80 <- function(x) bayestestR::ci(x,method = "ETI",ci = 0.80)
