@@ -8,98 +8,7 @@
 
 ## Import raw data ----
 
-# Tracking data
-data_track <-  sf::st_read(dsn="data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
-      dplyr::select(fix, sensor,species = sps,country, population = final_ds_id,id, f_bio_yr, period = bhvr1, dt, year, yday) |>
-  # No trends for Italian osprey and Kaliningrad white storks 
-  dplyr::filter(population != "Pan_hal_ITA" & population != "Cic_cic_KAL")
 
-# Nests location
-all_nests <- sf::st_read(dsn="data/00_raw_data/Nests_GPS_PTT/All_nests_GPS-PTT_FINAL_Jun23.shp") |>
-    dplyr::filter(type %in% c("final_nest_1", "nest")) |>
-    dplyr::distinct()
-  
-# Define the bounding box and projection for cropping
-box <- c(xmin = -30, ymin = -36, xmax = 62, ymax = 74)
-  
-# Build discrete global hexagonal grids (resolution = 6, cell size 69,968km2) and Mollweid projection
-grids_6 <- dggridR::dgconstruct(res = 6) |>
-  dggridR::dgearthgrid() |>
-  sf::st_crop(box) |>
-  sf::st_transform(crs = "ESRI:54009")
-
-# 1. Data processing ----
-
-## a. Correction of nest IDs ----
-
-nests_c <- correct_nests(nests_location = all_nests)
-
-## b. Filtering winter tracks -----
-
-# Filter for tracks with very few points (<= 2 points)
-winter_tracks_r <- data_track |>
-  dplyr::filter(period == "winter") |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n = dplyr::n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr) 
-
-# Filter winter data to exclude tracks with < 3 points
-data_wint <- data_track |>
-  dplyr::filter(period == "winter") |>
-  dplyr::rename(geometry = geom) |> 
-  dplyr::filter(!f_bio_yr %in% winter_tracks_r) 
-
-cat("Number of winter tracks with < 3 points =",
-    length(winter_tracks_r))
-
-## c. Correction aut_mig tracks ----
-aut_mig <- data_track |>
-  dplyr::filter(period == "aut_mig") |>
-  # Remove breeding points
-  dplyr::filter(f_bio_yr !=  "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012" | yday >= 275 ) 
-
-# Filter for tracks that have 1 point
-aut_tracks_r <- aut_mig |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n= n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr)
-
-aut_mig_f <- aut_mig |>
-  dplyr::filter(!f_bio_yr %in% aut_tracks_r)
-
-cat("Number of winter tracks with < 3 points =",
-    length(aut_tracks_r))
-
-# Save flt points
-sf::write_sf(obj = aut_mig_f,
-         dsn = "data/01_derived_data/20_aut_mig/shape_hex/20_AM_flt_pts.shp",
-         delete_layer = T) 
-
-
-## d. Correction spr_mig tracks ----
-spr_mig <- data_track |>
-  dplyr::filter(period == "spr_mig")
-
-# Filter for tracks that have 1 point
-spr_tracks_r <- spr_mig |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n= n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr)
-
-# n = 35 tracks
-spr_mig_f <- spr_mig |>
-  dplyr::filter(!f_bio_yr %notin% spr_tracks_r)
-
-# Save flt points
-sf::write_sf(obj = spr_mig,
-         dsn = "data/01_derived_data/30_spr_mig/shape_hex/30_SM_flt_pts.shp",
-         delete_layer = T) 
 
 # 2. Complete track to calculate distance ---- 
 
@@ -336,7 +245,7 @@ for (track_id in list_tracks) {
 # Save the final dataframe to a shp file
 
 sf::write_sf(obj = data_mig_complete,
-         dsn = "data/01_derived_data/spr_mig/distance/31_SM_pts_completed.shp",
+         dsn = "data/01_derived_data/30_spr_mig/distance/31_SM_pts_completed.shp",
          delete_layer = T) 
 
 ## e. Compilation ----
@@ -350,11 +259,11 @@ full_cycle <- data_moll |>
   dplyr::pull(f_bio_yr)
 
 # Read in additional migration data (autumn and spring migration)
-data_mig_complete_AM <- sf::st_read("./processed_data/20_aut_mig/distance/21_AM_pts_completed.shp")
-data_mig_complete_SM <- sf::st_read("./processed_data/30_spr_mig/distance/31_SM_pts_completed.shp") 
+data_mig_complete_AM <- sf::st_read("data/01_derived_data/20_aut_mig/distance/21_AM_pts_completed.shp")
+data_mig_complete_SM <- sf::st_read("data/01_derived_data/30_spr_mig/distance/31_SM_pts_completed.shp") 
 
 # Combine autumn, winter, and spring data and filter for full migration cycles
-data_dist <- bind_rows(data_mig_complete_AM, data_wint, data_mig_complete_SM) |>
+data_dist <- dplyr::bind_rows(data_mig_complete_AM, data_wint, data_mig_complete_SM) |>
   dplyr::filter(f_bio_yr %in% full_cycle) |>
   dplyr::arrange(f_bio_yr, dt)
 
@@ -367,17 +276,15 @@ rm(full_cycle_t,data_moll)
 # a. All populations ---- 
 
 # Output directory and projection for distance calculation
-dir_out <- "./plots/tracks_dist"
+dir_out <- "figures/01_tracks_dist"
 equi_dist_eq <- "+proj=aeqd +lat_0=0 +lon_0=0 +x_0=0 +y_0=0 +ellps=WGS84 +datum=WGS84 +units=m +no_defs"
 
 # Initialize data frame to store migration distances
 df_dist <- data.frame()
 
 # Loop through each migration track
-for (t in unique(data_dist$f_bio_yr)[194:length(unique(data_dist$f_bio_yr))]) {
-#for (t in unique(data_dist$f_bio_yr)) {
-    
-  
+#for (t in unique(data_dist$f_bio_yr)[194:length(unique(data_dist$f_bio_yr))]) {
+for (t in unique(data_dist$f_bio_yr)) {
   #t <- "data_021_Per_api_FIN.aLars_bioyr_2014_2015"
   
   # Display progress in console
@@ -486,10 +393,10 @@ for (t in unique(data_dist$f_bio_yr)[194:length(unique(data_dist$f_bio_yr))]) {
 
 
 # Save distance migration 
-#write.csv(df_dist, "./processed_data/distance/1_track_distance.csv",row.names = F)
-df_dist <- read.csv("./processed_data/distance/1_track_distance.csv")
+#write.csv(df_dist, "data/01_derived_data/01_distance/1_track_distance.csv",row.names = F)
+df_dist <- read.csv("data/01_derived_data/01_distance/1_track_distance.csv")
 
-bad_tracks <- read.table("./processed_data/distance/remove_t.txt") |>
+bad_tracks <- read.table("data/01_derived_data/01_distance/remove_t.txt") |>
   dplyr::pull(V1)
 
 # Filter for incomplete tracks or no wintering Pan_hal_POL
@@ -509,11 +416,11 @@ df_dist_med <- df_dist_flt |>
 
 # b. Cir_gal_ESP ----
 
-data_mig_complete_AM <- st_read("./processed_data/aut_mig/distance/21_AM_pts_completed.shp")
-data_mig_complete_SM <- st_read("./processed_data/spr_mig/distance/31_SM_pts_completed.shp") 
+data_mig_complete_AM <- sf::st_read("./processed_data/aut_mig/distance/21_AM_pts_completed.shp")
+data_mig_complete_SM <- sf::st_read("./processed_data/spr_mig/distance/31_SM_pts_completed.shp") 
 
 # Combine autumn, winter, and spring data and filter for full migration cycles
-data_Cir_gal_ESP <- bind_rows(data_mig_complete_AM, data_wint, data_mig_complete_SM) |>
+data_Cir_gal_ESP <- dplyr::bind_rows(data_mig_complete_AM, data_wint, data_mig_complete_SM) |>
   dplyr::filter(population == "Cir_gal_ESP") |>
   dplyr::arrange(f_bio_yr, dt)
 
@@ -575,13 +482,13 @@ for (t in unique(data_Cir_gal_ESP$f_bio_yr)) {
         dplyr::filter(yday == d)
       
       # Check and transform CRS if necessary
-      if (st_crs(grids_6) != st_crs(one_p)) {
-        one_p <- st_transform(one_p, crs = st_crs(grids_6))
+      if (sf::st_crs(grids_6) != sf::st_crs(one_p)) {
+        one_p <- sf::st_transform(one_p, crs = sf::st_crs(grids_6))
       }
       
       # Find intersecting hexagons and calculate centroids
       hex <- grids_6 |> 
-        dplyr::filter(st_intersects(., one_p, sparse = FALSE)) |>
+        dplyr::filter(sf::st_intersects(., one_p, sparse = FALSE)) |>
         sf::st_centroid()
       
       hex_id <- hex$seqnum
@@ -597,13 +504,13 @@ for (t in unique(data_Cir_gal_ESP$f_bio_yr)) {
     
     # Handle the last point for breeding period
     one_p <- one_t[nrow(one_t), ]
-    if (st_crs(grids_6) != st_crs(one_p)) {
-      one_p <- st_transform(one_p, crs = st_crs(grids_6))
+    if (sf::st_crs(grids_6) != sf::st_crs(one_p)) {
+      one_p <- sf::st_transform(one_p, crs = sf::st_crs(grids_6))
     }
     
     # Find and add the final centroid
     hex <- grids_6 |> 
-      dplyr::filter(st_intersects(., one_p, sparse = FALSE)) |>
+      dplyr::filter(sf::st_intersects(., one_p, sparse = FALSE)) |>
       sf::st_centroid()
     
     centroid <- hex |> dplyr::mutate(id = n)
@@ -613,8 +520,8 @@ for (t in unique(data_Cir_gal_ESP$f_bio_yr)) {
     mig_line <- make_line(mig_centroids, proj = equi_dist_eq)
     
     # Calculate the total migration distance
-    dist_track <- st_length(mig_line) |>
-      set_units(km) |> 
+    dist_track <- sf::st_length(mig_line) |>
+      units::set_units(km) |> 
       round(0)
     
     ggplot() +
@@ -666,18 +573,17 @@ dist_Cir_gal_ESP <- dist_Cir_gal_ESP |> dplyr::mutate(n_t = NA)
 
 df_dist_med <- rbind(df_dist_med,dist_Cir_gal_ESP)
 
-df_dist_med <- df_dist_med |> arrange(population)
+df_dist_med <- df_dist_med |> dplyr::arrange(population)
   
 
-#write.csv(df_dist_med, "./processed_data/distance/2_pop_flt_distance.csv",row.names = F)
+#write.csv(df_dist_med, "data/01_derived_data/01_distance/2_pop_flt_distance.csv",row.names = F)
 
 
 
 # Save plot
 
 {
-  erlob_trend_short <- read.csv("./data/ERLoB_2021/erlob_track_short.csv") |>
-    dplyr::filter(population != "Cic_cic_DEU" | short_trend != "Stable")
+  erlob_trend_short <- read.csv("data/01_derived_data/50_erlobs_trends/erlob_trends.csv")
   
   erlob_trend_short$short_trend <- factor(erlob_trend_short$short_trend,
                                           levels=c("Increasing","Stable","Fluctuating","Decreasing","Unknown" ))
@@ -685,7 +591,7 @@ df_dist_med <- df_dist_med |> arrange(population)
   erlob_trend_short <- erlob_trend_short |>
     tidyr::separate(col = short_period, into = c("min", "max"), sep = "\\-")
   
-  df <- left_join(erlob_trend_short, df_dist_med) |>
+  df <- dplyr::left_join(erlob_trend_short, df_dist_med) |>
     dplyr::mutate(med_dist = as.numeric(med_dist)) |>
     dplyr::rename(var = med_dist,
                   trend = short_trend)  |> 
@@ -697,7 +603,7 @@ df_dist_med <- df_dist_med |> arrange(population)
   label_y <- 45000
   
   
-  path <- "./processed_data/distance/"
+  path <- "data/01_derived_data/distance/"
   
   fp <- file.path(path, paste0("med_dist_flt", ".png"))
   
@@ -711,8 +617,7 @@ df_dist_med <- df_dist_med |> arrange(population)
   my_comparisons <- list(
     c("Increasing", "Stable"),
     c("Stable", "Decreasing"),
-    c("Increasing", "Decreasing")
-  )
+    c("Increasing", "Decreasing"))
   
   # Perform t-tests grouped by the 'trend' variable
   stat.test <- df |>

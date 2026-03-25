@@ -10,6 +10,12 @@ devtools::install_deps()
 # Load project ----
 devtools::load_all()
 
+# Tracking data process ----
+source("analyses/01_")
+
+# Raster process ----
+source("analyses/01_migratory_dist.R")
+
 # Calculate migratory distance ----
 source("analyses/01_migratory_dist.R")
 
