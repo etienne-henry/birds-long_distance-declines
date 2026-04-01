@@ -28,3 +28,9 @@ source("analyses/01_data.R")
 source("analyses/02_length-weight.R")
 
 source("analyses/03_plot-length-weight.R")
+
+
+# plot figure 3 ----
+
+source("R/99_plots_f.R")
+source("analyses/99_figure3.R")

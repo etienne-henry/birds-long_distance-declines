@@ -29,6 +29,7 @@ Imports:
     lubridate,
     magrittr,
     purrr,
+    RColorBrewer,
     readr,
     readxl,
     sf,
