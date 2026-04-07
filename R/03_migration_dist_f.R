@@ -41,17 +41,17 @@ correct_nests <- function(nests_location) {
 # Define a function to create a migration line from the centroids
 make_line <- function(one_track, proj) {
   df <- one_track |>
-    st_transform(crs = proj) %>%
+    sf::st_transform(crs = proj) %>%
     dplyr::mutate(x = sf::st_coordinates(.)[, 1],
                   y = sf::st_coordinates(.)[, 2]) |>
-    st_drop_geometry() |>
+    sf::st_drop_geometry() |>
     dplyr::arrange(id)  # Arrange by id for correct line order
   
   # Convert to sf object and create LINESTRING geometry
   df_lines <- df |>
-    st_as_sf(coords = c("x", "y"), agr = "constant") |>
+    sf::st_as_sf(coords = c("x", "y"), agr = "constant") |>
     summarise(do_union = FALSE) |>
-    st_cast("LINESTRING")
+    sf::st_cast("LINESTRING")
   
   st_crs(df_lines) <- proj  # Set the projection for the line
   return(df_lines)

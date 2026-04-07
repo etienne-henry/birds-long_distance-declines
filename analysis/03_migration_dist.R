@@ -6,9 +6,28 @@
 
 # Initialization ----
 
-## Import raw data ----
+## Import data ----
+
+# Corrected tracks 
+
+# Nests location
+all_nests <- sf::st_read(dsn="data/00_raw_data/Nests_GPS_PTT/All_nests_GPS-PTT_FINAL_Jun23.shp") |>
+    dplyr::filter(type %in% c("final_nest_1", "nest")) |>
+    dplyr::distinct()
+  
+## a. Correction of nest IDs ----
+
+nests_c <- correct_nests(nests_location = all_nests)
 
 
+# Define the bounding box and projection for cropping
+box <- c(xmin = -30, ymin = -36, xmax = 62, ymax = 74)
+  
+# Build discrete global hexagonal grids (resolution = 6, cell size 69,968km2) and Mollweid projection
+grids_6 <- dggridR::dgconstruct(res = 6) |>
+  dggridR::dgearthgrid() |>
+  sf::st_crop(box) |>
+  sf::st_transform(crs = "ESRI:54009")
 
 # 2. Complete track to calculate distance ---- 
 
@@ -576,7 +595,7 @@ df_dist_med <- rbind(df_dist_med,dist_Cir_gal_ESP)
 df_dist_med <- df_dist_med |> dplyr::arrange(population)
   
 
-#write.csv(df_dist_med, "data/01_derived_data/01_distance/2_pop_flt_distance.csv",row.names = F)
+#write.csv(df_dist_med, "data/01_derived_data/10_distance/2_pop_flt_distance.csv",row.names = F)
 
 
 

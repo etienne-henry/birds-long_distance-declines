@@ -11,16 +11,15 @@ devtools::install_deps()
 devtools::load_all()
 
 # Tracking data process ----
-source("analyses/01_")
+source("analyses/01_tracking_data_process.R")
 
 # Raster process ----
-source("analyses/01_migratory_dist.R")
+source("analyses/02_raster_process.R")
 
 # Calculate migratory distance ----
-source("analyses/01_migratory_dist.R")
+source("analyses/03_migratory_dist.R")
 
 
-## Raster process
 
 
 source("analyses/01_data.R")
@@ -28,6 +27,12 @@ source("analyses/01_data.R")
 source("analyses/02_length-weight.R")
 
 source("analyses/03_plot-length-weight.R")
+
+
+## Compilation
+
+
+source("analyses/compilation.R")
 
 
 # plot figure 3 ----

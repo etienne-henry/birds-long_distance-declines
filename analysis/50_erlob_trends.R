@@ -10,7 +10,7 @@ sps_list <- read.csv2('data/00_raw_data/species/population_to_species.csv') |>
   dplyr::pull(Latin)
 
 ## Import population list ----
-populations_list2 <-  sf::st_read(dsn="./data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
+populations_list <-  sf::st_read(dsn="./data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
   dplyr::pull(final_ds_id) |>
   unique()
 
@@ -74,7 +74,7 @@ erlob_all$long_trend <- factor(erlob_all$long_trend,
 
 ## Filter the populations for which we have tracking data ----
 erlob_track <- erlob_all |>
-  dplyr::select(population,ISO3,short_period,short_trend,long_period,long_trend) |>
+  dplyr::select(population,species,ISO3,short_period,short_trend,long_period,long_trend) |>
   dplyr::filter(population %in% as.character(populations_list)) |>
   # Delete Cic_cic_DEU trend stable, keep increasing according to PECBMS data (from index 89 in 2004 to 179 in 2016)
   dplyr::filter(population != "Cic_cic_DEU" | short_trend != "Stable")

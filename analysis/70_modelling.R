@@ -45,7 +45,7 @@ df_x <- df_filt |>
 
 ## Prior definition ----
 
-priors_full <- c(
+priors_basic <- c(
   brms::prior(normal(0, 1.5), class = "b"),
   brms::prior(student_t(3, 0, 2.5), class = "Intercept"),
   brms::prior(exponential(1), class = "sd"))
@@ -311,3 +311,56 @@ ggplot(pred, aes(x = c_BD_LCST_minmax, y = .epred)) +
     x = "LCST (standardized)",
     y = "Predicted probability"
   )
+
+
+
+
+######
+
+
+df_land <- df_filt |>
+  dplyr::filter(group == "landbirds")
+length(unique(df_land$sps))
+
+table(df_land$sps,df_land$trend )
+
+
+ggplot(df_land, aes(x = sps, y = BD_NDVI_minmax, fill = trend)) +
+  geom_boxplot(position = position_dodge(width = 0.8)) +
+  labs(
+    x = "Species",
+    y = "NDVI trend",
+    fill = "Population trend") +
+  theme_bw()
+
+df_land$trend <- factor(df_land$trend, levels = c(0, 1), labels = c("D","ND"))
+
+
+ggplot(df_land, aes(x = sps, y = BD_LCST_minmax, fill = trend)) +
+  # Boxplots
+  geom_boxplot(
+    position = position_dodge(width = 0.8),
+    width = 0.7,
+    outlier.shape = NA) +
+  # Jittered points
+  geom_jitter(
+    aes(color = trend),
+    position = position_jitterdodge(
+      jitter.width = 0.2,
+      dodge.width = 0.8),
+    alpha = 0.5,
+    size = 1.5,
+    show.legend = FALSE) +
+  # Custom colors
+  scale_fill_manual(values = c("ND" = "#1b9e77", "D" = "#d95f02")) +
+  scale_color_manual(values = c("ND" = "#1b9e77", "D" = "#d95f02")) +
+  # Labels
+  labs(
+    x = "",
+    y = "BD LSCT trend",
+    fill = "Trend") +
+  # Theme
+  theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    panel.grid.major.x = element_blank())

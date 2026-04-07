@@ -1,94 +1,179 @@
+################ Title: Tracking data processing  ################ 
 
+#   - Exclude populations not used in trend analyses
+#   - Filter winter, autumn migration, and spring migration tracks with fewer than 3 points
+#   - Export filtered point datasets
+#   - Summarise number of individuals and most frequent sensor by population
 
-# Tracking data
-data_track <-  sf::st_read(dsn="data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg") |>
-      dplyr::select(fix, sensor,species = sps,country, population = final_ds_id,id, f_bio_yr, period = bhvr1, dt, year, yday) |>
-  # No trends for Italian osprey and Kaliningrad white storks 
-  dplyr::filter(population != "Pan_hal_ITA" & population != "Cic_cic_KAL")
+# Author: Etienne G. Henry
 
-# Nests location
-all_nests <- sf::st_read(dsn="data/00_raw_data/Nests_GPS_PTT/All_nests_GPS-PTT_FINAL_Jun23.shp") |>
-    dplyr::filter(type %in% c("final_nest_1", "nest")) |>
-    dplyr::distinct()
-  
-# Define the bounding box and projection for cropping
-box <- c(xmin = -30, ymin = -36, xmax = 62, ymax = 74)
-  
-# Build discrete global hexagonal grids (resolution = 6, cell size 69,968km2) and Mollweid projection
-grids_6 <- dggridR::dgconstruct(res = 6) |>
-  dggridR::dgearthgrid() |>
-  sf::st_crop(box) |>
-  sf::st_transform(crs = "ESRI:54009")
+# File paths
+input_gpkg <- "data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg"
+winter_out <- "data/01_derived_data/10_winter/shape_hex/10_NB_flt_pts.shp"
+autumn_out <- "data/01_derived_data/30_aut_mig/shape_hex/30_AM_flt_pts.shp"
+spring_out <- "data/01_derived_data/30_spr_mig/shape_hex/30_SM_flt_pts.shp"
+summary_out <- "data/01_derived_data/01_tracks_data/tracks_devices_nid.csv"
 
-# 1. Data processing ----
+# Parameters
+min_points_per_track <- 3
 
-## a. Correction of nest IDs ----
+excluded_populations <- c(
+  "Pan_hal_ITA", # Italian osprey
+  "Cic_cic_KAL"  # Kaliningrad white storks
+)
 
-nests_c <- correct_nests(nests_location = all_nests)
+# Population-specific correction: remove breeding points from this autumn migration track
+special_autumn_track <- "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012"
+special_autumn_yday_min <- 275
 
-## b. Filtering winter tracks -----
+# Functions ----
 
-# Filter for tracks with very few points (<= 2 points)
-winter_tracks_r <- data_track |>
-  dplyr::filter(period == "winter") |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n = dplyr::n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr) 
+# Return id for tracks with fewer than min_points points
+get_short_tracks <- function(data, period_name, min_points = 3) {
+  data |>
+    dplyr::filter(period == period_name) |>
+    sf::st_drop_geometry() |>
+    dplyr::count(f_bio_yr, name = "n_points") |>
+    dplyr::filter(n_points < min_points) |>
+    dplyr::pull(f_bio_yr)
+}
 
-# Filter winter data to exclude tracks with < 3 points
-data_wint <- data_track |>
-  dplyr::filter(period == "winter") |>
-  dplyr::rename(geometry = geom) |> 
-  dplyr::filter(!f_bio_yr %in% winter_tracks_r) 
+# Count distinct individuals per population
+count_individuals_by_population <- function(data, col_name) {
+  data |>
+    sf::st_drop_geometry() |>
+    dplyr::group_by(population) |>
+    dplyr::summarise(
+      !!col_name := dplyr::n_distinct(id),
+      .groups = "drop")
+}
 
-cat("Number of winter tracks with < 3 points =",
-    length(winter_tracks_r))
+# Get most frequent sensor by population
+get_dominant_sensor <- function(data) {
+  data |>
+    sf::st_drop_geometry() |>
+    dplyr::count(population, sensor, name = "n") |>
+    dplyr::group_by(population) |>
+    dplyr::slice_max(order_by = n, n = 1, with_ties = FALSE) |>
+    dplyr::ungroup() |>
+    dplyr::select(population, sensor)
+}
 
-## c. Correction aut_mig tracks ----
-aut_mig <- data_track |>
+# Import raw tracking data ----
+track_raw <- sf::st_read(input_gpkg, quiet = TRUE) |>
+  dplyr::select(
+    fix,
+    sensor,
+    species = sps,
+    country,
+    population = final_ds_id,
+    id,
+    f_bio_yr,
+    period = bhvr1,
+    dt,
+    year,
+    yday) |>
+  dplyr::filter(!population %in% excluded_populations)
+
+# 1. Winter tracks ----
+winter_tracks_to_remove <- get_short_tracks(
+  data = track_raw,
+  period_name = "winter",
+  min_points = min_points_per_track)
+
+winter_filtered <- track_raw |>
+  dplyr::filter(
+    period == "winter",
+    !f_bio_yr %in% winter_tracks_to_remove)
+
+message(
+  "Number of winter tracks with < ", min_points_per_track,
+  " points: ", length(winter_tracks_to_remove))
+
+winter_pop <- count_individuals_by_population(
+  winter_filtered,
+  col_name = "n_id_wint")
+
+sf::write_sf(
+  obj = winter_filtered,
+  dsn = winter_out,
+  delete_layer = TRUE)
+
+# 2. Autumn migration tracks ----
+
+autumn_raw <- track_raw |>
   dplyr::filter(period == "aut_mig") |>
-  # Remove breeding points
-  dplyr::filter(f_bio_yr !=  "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012" | yday >= 275 ) 
+  dplyr::filter(
+    f_bio_yr != special_autumn_track | yday >= special_autumn_yday_min)
 
-# Filter for tracks that have 1 point
-aut_tracks_r <- aut_mig |>
+autumn_tracks_to_remove <- autumn_raw |>
   sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n= n()) |>
-  dplyr::filter(n <= 2) |>
+  dplyr::count(f_bio_yr, name = "n_points") |>
+  dplyr::filter(n_points < min_points_per_track) |>
   dplyr::pull(f_bio_yr)
 
-aut_mig_f <- aut_mig |>
-  dplyr::filter(!f_bio_yr %in% aut_tracks_r)
+autumn_filtered <- autumn_raw |>
+  dplyr::filter(!f_bio_yr %in% autumn_tracks_to_remove)
 
-cat("Number of winter tracks with < 3 points =",
-    length(aut_tracks_r))
+message(
+  "Number of autumn tracks with < ", min_points_per_track,
+  " points: ", length(autumn_tracks_to_remove))
 
-# Save flt points
-sf::write_sf(obj = aut_mig_f,
-         dsn = "data/01_derived_data/20_aut_mig/shape_hex/20_AM_flt_pts.shp",
-         delete_layer = T) 
+autumn_pop <- count_individuals_by_population(
+  autumn_filtered,
+  col_name = "n_id_aut")
 
+sf::write_sf(
+  obj = autumn_filtered,
+  dsn = autumn_out,
+  delete_layer = TRUE)
 
-## d. Correction spr_mig tracks ----
-spr_mig <- data_track |>
-  dplyr::filter(period == "spr_mig")
+# 3. Spring migration tracks ----
+spring_tracks_to_remove <- get_short_tracks(
+  data = track_raw,
+  period_name = "spr_mig",
+  min_points = min_points_per_track)
 
-# Filter for tracks that have 1 point
-spr_tracks_r <- spr_mig |>
-  sf::st_drop_geometry() |>
-  dplyr::group_by(f_bio_yr) |>
-  dplyr::summarise(n= n()) |>
-  dplyr::filter(n <= 2) |>
-  dplyr::pull(f_bio_yr)
+spring_filtered <- track_raw |>
+  dplyr::filter(
+    period == "spr_mig",
+    !f_bio_yr %in% spring_tracks_to_remove)
 
-# n = 35 tracks
-spr_mig_f <- spr_mig |>
-  dplyr::filter(!f_bio_yr %notin% spr_tracks_r)
+message(
+  "Number of spring tracks with < ", min_points_per_track,
+  " points: ", length(spring_tracks_to_remove))
 
-# Save flt points
-sf::write_sf(obj = spr_mig,
-         dsn = "data/01_derived_data/30_spr_mig/shape_hex/30_SM_flt_pts.shp",
-         delete_layer = T) 
+spring_pop <- count_individuals_by_population(
+  spring_filtered,
+  col_name = "n_id_spr")
+
+sf::write_sf(
+  obj = spring_filtered,
+  dsn = spring_out,
+  delete_layer = TRUE)
+
+# 4. Device summary ----
+pop_device <- get_dominant_sensor(track_raw)
+
+# Manual corrections where metadata review indicated a different sensor assignment
+pop_device <- pop_device |>
+  dplyr::mutate(
+    sensor = dplyr::case_when(
+      population %in% c("Cuc_can_SWE", "Per_api_SWE", "Cuc_can_GBR", "Cuc_can_DNK", "Mil_mig_DEU") ~ "PTT",
+      population == "Cir_pyg_GBR" ~ "GPS",
+      TRUE ~ sensor))
+
+# 5. Total number of tracked individuals by population ----
+all_pop <- count_individuals_by_population(
+  track_raw,
+  col_name = "n_id_all")
+
+# 6. Compile and export summary table ----
+tracks_summary <- pop_device |>
+  dplyr::full_join(all_pop, by = "population") |>
+  dplyr::full_join(winter_pop, by = "population") |>
+  dplyr::full_join(autumn_pop, by = "population") |>
+  dplyr::full_join(spring_pop, by = "population") |>
+  dplyr::arrange(population)
+
+write.csv(x, "data/01_derived_data/01_tracks_data/tracks_devices_nid.csv",row.names = F)
