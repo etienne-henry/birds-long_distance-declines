@@ -8,13 +8,7 @@
 
 # Author: Etienne G. Henry
 
-
-# Settings
-# =========================================================
-
-months_chr <- sprintf("%02d", 1:12)
-
-# ---- Paths ----
+# Paths ----
 ndvi_dir <- "data/00_raw_data/NDVI/PKU_GIMMS_NDVI_AVHRR_MODIS_consolidated"
 ndvi_year_dir <- "data/00_raw_data/NDVI/NDVI_year"
 ndvi_month_dir <- "data/00_raw_data/NDVI/NDVI_month"
@@ -37,9 +31,9 @@ dir.create(ndvi_month_dir, recursive = TRUE, showWarnings = FALSE)
 dir.create(file.path(pest_dir, "plots"), recursive = TRUE, showWarnings = FALSE)
 dir.create(file.path(fert_dir, "plots"), recursive = TRUE, showWarnings = FALSE)
 
-# =========================================================
-# Helper functions
-# =========================================================
+months_chr <- sprintf("%02d", 1:12)
+
+# Functions ----
 
 read_ndvi_halfmonth <- function(year, month, half, na_value = 65535) {
   file_path <- file.path(
@@ -49,9 +43,7 @@ read_ndvi_halfmonth <- function(year, month, half, na_value = 65535) {
       year,
       month,
       half,
-      ".tif"
-    )
-  )
+      ".tif"))
 
   r <- terra::rast(file_path)
 
@@ -139,26 +131,23 @@ plot_country_raster <- function(r, borders_sf, title_text, limits, breaks, outpu
       direction = -1,
       limits = limits,
       breaks = breaks,
-      labels = breaks
-    ) +
+      labels = breaks) +
     theme_classic() +
     theme(
       legend.title = element_blank(),
       legend.position = c(0.17, 0.16),
       plot.margin = unit(c(0, 0, 0, 0), "cm"),
       legend.key.size = unit(0.6, "cm"),
-      plot.title = element_text(hjust = 0.5)
-    ) +
+      plot.title = element_text(hjust = 0.5)) +
     labs(title = title_text)
 
   ggsave(filename = output_file, plot = p, device = "png")
 }
 
-# =========================================================
-# NDVI processing
-# =========================================================
+# NDVI processing ----
 
-# ---- 1. Yearly averaged NDVI ----
+## 1. Yearly averaged NDVI ----
+
 for (y in 1992:2019) {
   rasters <- vector("list", length = 24)
   i <- 0
@@ -180,7 +169,8 @@ for (y in 1992:2019) {
   message("Written: ", basename(out_file))
 }
 
-# ---- 2. Monthly averaged NDVI ----
+## 2. Monthly averaged NDVI ----
+
 for (y in 1991:2020) {
   message("Processing NDVI year: ", y)
 
@@ -200,89 +190,66 @@ for (y in 1991:2020) {
   }
 }
 
-# =========================================================
-# Rainfall processing
-# =========================================================
+# Rainfall processing ----
 
-# Split monthly NetCDF layers into GeoTIFF
+# Split monthly netCDF layers into GeoTIFF
 write_monthly_layers_from_netcdf(
   nc_path = rain_nc,
   out_dir = rain_dir,
-  suffix = "pre"
-)
+  suffix = "pre")
 
 # Sum monthly rainfall to yearly totals
 sum_yearly_rasters(
   years = 1991:2020,
   in_dir = rain_dir,
   in_pattern_fun = function(y, m) paste0("cru_ts4_07_", y, "_", m, "_pre.tif"),
-  out_pattern_fun = function(y) paste0("cru_ts4_07_", y, "_pre.tif")
-)
+  out_pattern_fun = function(y) paste0("cru_ts4_07_", y, "_pre.tif"))
 
-# =========================================================
-# Temperature processing
-# =========================================================
+# Temperature processing ----
 
 # Split monthly NetCDF layers into GeoTIFF
 write_monthly_layers_from_netcdf(
   nc_path = temp_nc,
   out_dir = temp_dir,
-  suffix = "tmp"
-)
+  suffix = "tmp")
 
-# NOTE:
-# This script preserves the original behaviour and SUMS monthly temperature
-# layers to yearly values. Scientifically, yearly MEAN temperature is usually
-# more appropriate than yearly SUM temperature. If yearly mean is intended,
-# replace sum(...) by mean(...).
+# Mean monthly scPDSI layers by year
 
-sum_yearly_rasters(
+mean_yearly_rasters(
   years = 1991:2020,
   in_dir = temp_dir,
   in_pattern_fun = function(y, m) paste0("cru_ts4_07_", y, "_", m, "_tmp.tif"),
-  out_pattern_fun = function(y) paste0("cru_ts4_07_", y, "_tmp.tif")
-)
+  out_pattern_fun = function(y) paste0("cru_ts4_07_", y, "_tmp.tif"))
 
-# =========================================================
-# scPDSI processing
-# =========================================================
+# scPDSI processing ----
 
 # Read drought NetCDF
 scpdsi_nc <- file.path(drought_dir, "scPDSI_cru_ts4.07.1901.2022.dat.nc")
 scpdsi_rast <- terra::rast(scpdsi_nc)
 
 # Export monthly scPDSI layers for the target period
-# Original script used layers 1081:1464; that corresponds to a subset of the full series.
-for (k in 1081:1464) {
+for (k in 1:length(scpdsi_rast)) {
   r <- scpdsi_rast[[k]]
   r_time <- terra::time(r)
 
   out_file <- file.path(
     drought_dir,
-    paste0("scPDSI_cru_ts4_", format(r_time, "%Y-%m"), ".tif")
-  )
+    paste0("scPDSI_cru_ts4_", format(r_time, "%Y-%m"), ".tif"))
 
   terra::writeRaster(r, out_file, overwrite = TRUE)
   message("Written: ", basename(out_file))
 }
 
-# Sum monthly scPDSI layers by year
-# NOTE:
-# Summing scPDSI over a year is usually not the most interpretable summary.
-# Often mean, median, or seasonal summaries are preferable. This keeps the
-# original logic for reproducibility.
-sum_yearly_rasters(
+# Mean monthly scPDSI layers by year
+mean_yearly_rasters(
   years = 1991:2020,
   in_dir = drought_dir,
   in_pattern_fun = function(y, m) paste0("scPDSI_cru_ts4_", y, "-", m, ".tif"),
-  out_pattern_fun = function(y) paste0("scPDSI_cru_ts4_", y, ".tif")
-)
+  out_pattern_fun = function(y) paste0("scPDSI_cru_ts4_", y, ".tif"))
 
-# =========================================================
-# Agricultural intensification
-# =========================================================
+# Agricultural intensification ----
 
-# ---- Country geometry ----
+# Country geometry 
 ae_flyway <- sf::st_read(dsn = country_shp, quiet = TRUE) |>
   sf::st_transform(crs = "ESRI:54009") |>
   dplyr::rename(country = NAME)
@@ -314,21 +281,18 @@ ae_flyway$country <- dplyr::recode(
 
 # Dissolve polygons to one MULTIPOLYGON per country
 geom_country <- ae_flyway |>
-  group_by(country) |>
-  summarise(geometry = sf::st_union(geometry), .groups = "drop")
+  dplyr::group_by(country) |>
+  dplyr::summarise(geometry = sf::st_union(geometry), .groups = "drop")
 
-# =========================================================
-# Pesticides
-# =========================================================
+## Pesticides ----
 
 pest_file <- file.path(pest_dir, "Inputs_Pesticides_Use_E_All_Data_(Normalized).csv")
 
 pest <- read.csv(pest_file) |>
-  filter(
+  dplyr::filter(
     Element == "Use per area of cropland",
-    Item == "Pesticides (total)"
-  ) |>
-  select(Area, Year, Value)
+    Item == "Pesticides (total)") |>
+  dplyr::select(Area, Year, Value)
 
 # Harmonise country names
 pest$Area <- dplyr::recode(
@@ -338,13 +302,12 @@ pest$Area <- dplyr::recode(
   "Sudan (former)" = "Sudan",
   "Netherlands (Kingdom of the)" = "Netherlands",
   "Russian Federation" = "Russia",
-  "T\xfcrkiye" = "Turkey"
-)
+  "T\xfcrkiye" = "Turkey")
 
 pest_area <- pest |>
-  rename(country = Area, year = Year) |>
-  group_by(country, year) |>
-  summarise(pest_area = mean(Value, na.rm = TRUE), .groups = "drop")
+  dplyr::rename(country = Area, year = Year) |>
+  dplyr::group_by(country, year) |>
+  dplyr::summarise(pest_area = mean(Value, na.rm = TRUE), .groups = "drop")
 
 for (y in 1990:2020) {
   message("Processing pesticides year: ", y)
@@ -352,7 +315,7 @@ for (y in 1990:2020) {
   pest_y <- pest_area |>
     filter(year == y)
 
-  pest_geom <- left_join(geom_country, pest_y, by = "country")
+  pest_geom <- dplyr::left_join(geom_country, pest_y, by = "country")
 
   v <- terra::vect(pest_geom)
   template <- make_country_template(v)
@@ -375,9 +338,7 @@ for (y in 1990:2020) {
   )
 }
 
-# =========================================================
-# Fertilizers
-# =========================================================
+## Fertilizers ----
 
 fert_file <- file.path(fert_dir, "Inputs_FertilizersNutrient_E_All_Data_(Normalized).csv")
 
@@ -394,18 +355,18 @@ fert$Area <- dplyr::recode(
 )
 
 fert_area <- fert |>
-  filter(Element == "Use per area of cropland") |>
-  group_by(Area, Year) |>
-  summarise(total_fert = sum(Value, na.rm = TRUE), .groups = "drop") |>
-  rename(country = Area, year = Year)
+  dplyr::filter(Element == "Use per area of cropland") |>
+  dplyr::group_by(Area, Year) |>
+  dplyr::summarise(total_fert = sum(Value, na.rm = TRUE), .groups = "drop") |>
+  dplyr::rename(country = Area, year = Year)
 
 for (y in 1990:2020) {
   message("Processing fertilizers year: ", y)
 
   fert_y <- fert_area |>
-    filter(year == y)
+    dplyr::filter(year == y)
 
-  fert_geom <- left_join(geom_country, fert_y, by = "country")
+  fert_geom <- dplyr::left_join(geom_country, fert_y, by = "country")
 
   v <- terra::vect(fert_geom)
   template <- make_country_template(v)
@@ -428,74 +389,4 @@ for (y in 1990:2020) {
   )
 }
 
-# world <- rnaturalearth::ne_download(scale = 110, type = "countries") 
-
-# x <- world@data |>
-#   select(NAME, CONTINENT) |>
-#   rename(country = NAME, continent = CONTINENT)
-
-# # Match and correct country names
-# x$country <-  dplyr::recode(x$country,
-#                                "\xc5land" = "Finland",
-#                                "Isle of Man" = "United Kingdom of Great Britain and Northern Ireland",
-#                                "Guernsey" = "United Kingdom of Great Britain and Northern Ireland",
-#                                "Jersey" = "United Kingdom of Great Britain and Northern Ireland",
-#                                "Moldova" = "Republic of Moldova",
-#                                "Montenegro" = "Serbia and Montenegro",
-#                                "Serbia" = "Serbia and Montenegro",
-#                                "C\xf4te d'Ivoire" = "Cote d'Ivoire",
-#                                "Bosnia and Herz." = "Bosnia and Herzegovina",
-#                                "Central African Rep." = "Central African Republic",
-#                                "Dem. Rep. Congo" = "Democratic Republic of the Congo",
-#                                "Eq. Guinea" = "Equatorial Guinea",
-#                                "N. Cyprus" = "North Cyprus",
-#                                "S\xe3o Tom\xe9 and Principe" = "Sao Tome and Principe",
-#                                "Somaliland" = "Somalia",
-#                                "Swaziland" = "Eswatini",
-#                                "Syria" = "Syrian Arab Republic",
-#                                "Tanzania" = "United Republic of Tanzania",
-#                                "United Kingdom" = "United Kingdom of Great Britain and Northern Ireland",
-#                                "S. Sudan" = "Sudan")
-
-# x <- x |> distinct(country, continent)
-
-
-# c <- left_join(b,x)
-
-# {
-#   c$continent[c$country == "Andorra"] <- "Europe"
-#   c$continent[c$country == "Bahrain"] <- "Asia"
-#   c$continent[c$country == "Eswatini"] <- "Africa"
-#   c$continent[c$country == "Liechtenstein"] <- "Europe"
-#   c$continent[c$country == "Malta"] <- "Europe"
-#   c$continent[c$country == "Monaco"] <- "Europe"
-#   c$continent[c$country == "Sao Tome and Principe"] <- "Africa"
-#   c$continent[c$country == "San Marino"] <- "Europe"
-#   c$continent[c$country == "Vatican"] <- "Europe"
-  
-  
-# }
-
-# hist(log(c$total_fert))
-# model <- lm(total_fert~pest_area*continent,c)
-# summary(model)
-# n_miss <- 0
-
-# for (l in 1:nrow(c)){
-  
-
-#   if( !is.na(c$pest_area[l]) & is.na(c$total_fert[l])) {
-    
-#     new <- data.frame(pest_area=c$pest_area[l],
-#                       continent=c$continent[l])
-
-#     c$total_fert[l] <- predict(model, newdata = new)[[1]]
-
-    
-#     n_miss <- n_miss + 1
-    
-#   }
-  
-  
-# }
-
+# END ----

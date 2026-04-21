@@ -10,7 +10,7 @@
 # File paths
 input_gpkg <- "data/00_raw_data/tracking_data/ds_final_25MAY2022a.gpkg"
 winter_out <- "data/01_derived_data/10_winter/shape_hex/10_NB_flt_pts.shp"
-autumn_out <- "data/01_derived_data/30_aut_mig/shape_hex/30_AM_flt_pts.shp"
+autumn_out <- "data/01_derived_data/20_aut_mig/shape_hex/20_AM_flt_pts.shp"
 spring_out <- "data/01_derived_data/30_spr_mig/shape_hex/30_SM_flt_pts.shp"
 summary_out <- "data/01_derived_data/01_tracks_data/tracks_devices_nid.csv"
 
@@ -115,9 +115,13 @@ autumn_tracks_to_remove <- autumn_raw |>
 autumn_filtered <- autumn_raw |>
   dplyr::filter(!f_bio_yr %in% autumn_tracks_to_remove)
 
+raw_track_AM <- track_raw |> dplyr::filter(period == "aut_mig")
+miss_pop <- setdiff( unique(raw_track_AM$population),unique(autumn_filtered$population))
+
 message(
   "Number of autumn tracks with < ", min_points_per_track,
-  " points: ", length(autumn_tracks_to_remove))
+  " points: ", length(autumn_tracks_to_remove),
+  " filtered pop: ", miss_pop)
 
 autumn_pop <- count_individuals_by_population(
   autumn_filtered,

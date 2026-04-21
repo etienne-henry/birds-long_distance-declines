@@ -10,11 +10,7 @@
 # Import trends and tracking info ---- 
 
 
-erlob_trend <- read.csv("data/01_derived_data/50_erlob_trends/erlob_trends.csv")
-
-trends_pecbms <- read.csv("data/00_raw_data/PECBMS/trends_PECBMS.csv")
-
-erlob_trend <- dplyr::left_join(erlob_trend, trends_pecbms, by = "population")
+erlob_trend <- read.csv("data/01_derived_data/50_trends/demo_trends.csv")
 
 tracks_info <- read.csv("data/01_derived_data/01_tracks_data/tracks_devices_nid.csv")
 
