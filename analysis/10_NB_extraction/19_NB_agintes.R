@@ -13,13 +13,14 @@ for (l in pop_wint) {
   
   # Filter data for the current population
   one_pop <- winter_pop_space_units |>
-    filter(population == l)
+    dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
-    filter(population == l)
-  
-  # Get trend period
-  trend_period <- seq(erlob_pop$min, erlob_pop$max)
+  erlob_pop <- erlob_trend |>
+    dplyr::filter(population == l)
+
+  # Select longest period for extracting predictor
+  period_max <- max(as.numeric(erlob_pop$pecbms_max), as.numeric(erlob_pop$erlob_short_max), na.rm = T)
+  trend_period <- as.numeric(seq(1991, period_max))
   
   # Loop through each year in the trend period
   for (y in trend_period) {
@@ -30,13 +31,13 @@ for (l in pop_wint) {
     y_extract <- y-1
     
     # Load fertilizer and pesticide raster files for the current year
-    raster_fert <- rast(paste0("./data/ag_intensification/Inputs_FertilizersNutrient_E_All_Data_(Normalized)/fertilizer_perarea_", y_extract, ".tif"))
-    raster_pest <- rast(paste0("./data/ag_intensification/Inputs_Pesticides_Use_E_All_Data_(Normalized)/pesticides_perarea_", y_extract, ".tif"))
+    raster_fert <- terra::rast(paste0("data/00_raw_data/ag_intensification/Inputs_FertilizersNutrient_E_All_Data_(Normalized)/fertilizer_perarea_", y_extract, ".tif"))
+    raster_pest <- terra::rast(paste0("data/00_raw_data/ag_intensification/Inputs_Pesticides_Use_E_All_Data_(Normalized)/pesticides_perarea_", y_extract, ".tif"))
     
     # Calculate mean fertilizer and pesticide values for the current population
     pop_ag <- data.frame(
-      mean_fert = exact_extract(raster_fert, one_pop, fun = "mean", progress = FALSE),
-      mean_pest = exact_extract(raster_pest, one_pop, fun = "mean", progress = FALSE)
+      mean_fert = exactextractr::exact_extract(raster_fert, one_pop, fun = "mean", progress = FALSE),
+      mean_pest = exactextractr::exact_extract(raster_pest, one_pop, fun = "mean", progress = FALSE)
     )
     
     pop_ag$day_presence_w <- one_pop$day_presence_w
@@ -52,14 +53,18 @@ for (l in pop_wint) {
       dplyr::select(population,year, mean_w_fert,mean_w_pest)
     
     # Append results to the main dataframe
-    pop_year_ag <- bind_rows(pop_year_ag, pop_mean)
+    pop_year_ag <- dplyr::bind_rows(pop_year_ag, pop_mean)
   }
 }
 
+# Calculate mean coefficient for fertilizer and pesticide
+pop_year_ag <- pop_year_ag |>
+  dplyr::mutate(mean_coef = (mean_w_fert + mean_w_pest) / 2)
+
 
 # Save the results to a CSV file
-#write.csv(pop_year_ag, file = "./processed_data/10_winter/ag_intensification/11_NB_minmax_pop_year_intrants.csv", row.names = FALSE)
-pop_year_ag <- read.csv("./processed_data/10_winter/ag_intensification/11_NB_minmax_pop_year_intrants.csv")
+write.csv(pop_year_ag, file = "data/01_derived_data/10_winter/ag_intensification/11_NB_minmax_pop_year_intrants.csv", row.names = FALSE)
+pop_year_ag <- read.csv("data/01_derived_data/10_winter/ag_intensification/11_NB_minmax_pop_year_intrants.csv")
 
 ## b. Extract agricultural intensity trends: lm(mean_intrants ~ year) ----
 
@@ -76,7 +81,7 @@ for (l in list_pop) {
   
   # Filter data for the current population
   one_pop <- pop_year_ag |>
-    filter(population == l) 
+    dplyr::filter(population == l) 
   
   # Linear models for fertilizer and pesticide
   model_fert <- lm(mean_w_fert ~ year, data = one_pop)
@@ -99,15 +104,15 @@ for (l in list_pop) {
   )
   
   # Append results to the main dataframe
-  pop_ag <- bind_rows(pop_ag, df)
+  pop_ag <- dplyr::bind_rows(pop_ag, df)
 }
 
 # Calculate mean coefficient for fertilizer and pesticide
 pop_ag <- pop_ag |>
-  mutate(mean_coef = (coef_w_fert + coef_w_pest) / 2)
+  dplyr::mutate(mean_coef = (coef_w_fert + coef_w_pest) / 2)
 
 # Save the trend results to a CSV file
-write.csv(pop_ag, file = "./processed_data/10_winter/ag_intensification/12_NB_minmax_trends_intrants.csv", row.names = FALSE)
+write.csv(pop_ag, file = "data/01_derived_data/10_winter/ag_intensification/12_NB_minmax_trends_intrants.csv", row.names = FALSE)
 
 ## c. Extract mean agricultural intensity ----
 
@@ -119,13 +124,13 @@ mean_ag <- pop_year_ag |>
 
 
 # Merge trend data with the erlob trend data
-df <- left_join(erlob_trend_short, pop_ag) |>
-  rename(var = mean_coef, trend = short_trend)
+df <- dplyr::left_join(erlob_trend_short, pop_ag) |>
+  dplyr::rename(var = mean_coef, trend = short_trend)
 
 # Define plot parameters
 main_title <- "Mean intrants use/SAU trends over NB grounds"
 y_axis <- "Mean coefficients from LR min-max"
-fp <- file.path("./plots/10_winter/ag_intensification/", "NB_trends_meancoef_minmax_lm.csv.png")
+fp <- file.path("figures/10_winter/ag_intensification/", "NB_trends_meancoef_minmax_lm.csv.png")
 
 # Plot the results
 p <- plot_boxplot(df, main_title, y_axis, test_y = 0.8, fp)

@@ -2,28 +2,22 @@
 
 ## a. Monthly rainfall ----
 
-{
+data <- data_mig |>
+  # No trends for Italian osprey and Kaliningrad white storks 
+  dplyr::filter(population != "Pan_hal_ITA" & population != "Cic_cic_KAL")
 
-  data <- data_mig |>
-    # No trends for Italian osprey and Kaliningrad white storks 
-    dplyr::filter(population != "Pan_hal_ITA" & population != "Cic_cic_KAL")
-  
-  data <- data |>
-    mutate(month = lubridate::month(ymd(dt))) 
-  
-  data$month[data$month == 1] <- "01"
-  data$month[data$month == 2] <- "02"
-  data$month[data$month == 3] <- "03"
-  data$month[data$month == 4] <- "04"
-  data$month[data$month == 5] <- "05"
-  data$month[data$month == 6] <- "06"
-  data$month[data$month == 7] <- "07"
-  data$month[data$month == 8] <- "08"
-  data$month[data$month == 9] <- "09"
-  
-  
-}
+data <- data |>
+  mutate(month = lubridate::month(ymd(dt))) 
 
+data$month[data$month == 1] <- "01"
+data$month[data$month == 2] <- "02"
+data$month[data$month == 3] <- "03"
+data$month[data$month == 4] <- "04"
+data$month[data$month == 5] <- "05"
+data$month[data$month == 6] <- "06"
+data$month[data$month == 7] <- "07"
+data$month[data$month == 8] <- "08"
+data$month[data$month == 9] <- "09"
 
 pop_year_month <- data.frame()
 
@@ -67,12 +61,7 @@ for (l in list_pop){
       # Get the spatial unit and weighted day of presence
       spaceunits <- isolate_pop_space_units(one_pop_month, su_moll)
 
-
-      #' Import raster rainfall
-      #' Source:
       raster <- extract_6month(month = m, year = y)
-      
-
 
       spaceunits <- spaceunits |>
         sf::st_transform(crs(raster))
@@ -97,7 +86,7 @@ for (l in list_pop){
 print( Sys.time() - start )
 # 12,7 
 
-write.csv(x = pop_year_month, file= "./processed_data/spr_mig/climate/rainfall/21_SM_6monthrainfall_minmax_pop_month.csv", row.names = F)
+write.csv(x = pop_year_month, file= "data/01_derived_data/30_spr_mig/climate/rainfall/31_SM_6monthrainfall_minmax_pop_month.csv", row.names = F)
 
 pop_year_pre <- pop_year_month |>
   dplyr::group_by(population, year) |>
@@ -107,14 +96,14 @@ pop_year_pre <- pop_year_month |>
   dplyr::ungroup() |>
   dplyr::mutate(year = as.numeric(year))
 
-write.csv(x = pop_year_pre, file= "./processed_data/spr_mig/climate/rainfall/22_SM_6monthrainfall_minmax_pop_year.csv", row.names = F)
-pop_year_pre <- read.csv("./processed_data/spr_mig/climate/rainfall/22_SM_6monthrainfall_minmax_pop_year.csv")
+write.csv(x = pop_year_pre, file= "data/01_derived_data/30_spr_mig/climate/rainfall/32_SM_6monthrainfall_minmax_pop_year.csv", row.names = F)
+pop_year_pre <- read.csv("data/01_derived_data/30_spr_mig/climate/rainfall/32_SM_6monthrainfall_minmax_pop_year.csv")
 
 ## c. Extract precipitation rate trends: lm(pre_med~year) ----
 
 list_pop <- unique(pop_year_pre$population)
 
-pop_year_pre <- select_minmax(list_pop,erlob_trend_short,pop_year_pre)
+pop_year_pre <- select_minmax(list_pop,erlob_trend,pop_year_pre)
 
 pop_pre <- data.frame()
 
@@ -134,11 +123,11 @@ for (l in list_pop){
   df <- data.frame(population = l,
                    coef_lm = coef,
                    pvalue = pvalue)
-  pop_pre <- bind_rows(pop_pre, df)
+  pop_pre <- dplyr::bind_rows(pop_pre, df)
 
 }
 
-write.csv(x = pop_pre, file= "./processed_data/spr_mig/climate/rainfall/23_SM_6monthrainfall_minmax_grid4_trends_lm.csv", row.names = F)
+write.csv(x = pop_pre, file= "data/01_derived_data/30_spr_mig/climate/rainfall/33_SM_6monthrainfall_minmax_grid4_trends_lm.csv", row.names = F)
 
 # Save plot
 
@@ -149,7 +138,7 @@ df <- left_join(erlob_trend_short, pop_pre) |>
 main_title <- "Mean 6 month rainfall trends during spring migration"
 y_axis <- "Coefficients from LR min-max"
 
-fp <- file.path("./plots/spr_mig/climate/rainfall/", paste0("SM_trends_6monthrainfall_minmax_lm", ".png"))
+fp <- file.path("figures/30_spr_mig/climate/rainfall/", paste0("SM_trends_6monthrainfall_minmax_lm", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = -4,fp)
 p
@@ -178,7 +167,7 @@ for (l in list_pop){
   one_pop <- data |>
     dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
+  erlob_pop <- erlob_trend |>
     dplyr::filter(population == l)
   
   trend_period <- as.numeric(seq(erlob_pop$min, erlob_pop$max))
@@ -221,7 +210,7 @@ for (l in list_pop){
 print( Sys.time() - start )
 # Save data
 
-write.csv(x = pop_year, file= "./processed_data/spr_mig/climate/rainfall/21_SM_rainfall_minmax_annualrainfall_.csv", row.names = F)
+write.csv(x = pop_year, file= "data/01_derived_data/30_spr_mig/climate/rainfall/31_SM_rainfall_minmax_annualrainfall_.csv", row.names = F)
 
 
 ### c. Extract precipitation rate trends: lm(pre_med~year) ----
@@ -246,11 +235,11 @@ for (l in list_pop){
   df <- data.frame(population = l, 
                    coef_lm = coef, 
                    pvalue = pvalue)
-  pop_pre <- bind_rows(pop_pre, df)
+  pop_pre <- dplyr::bind_rows(pop_pre, df)
   
 }
 
-write.csv(x = pop_pre, file= "./processed_data/spr_mig/climate/rainfall/23_SM_rainfall_minmax_annualrainfall_grid4_trends_lm.csv", row.names = F)
+write.csv(x = pop_pre, file= "data/01_derived_data/30_spr_mig/climate/rainfall/33_SM_rainfall_minmax_annualrainfall_grid4_trends_lm.csv", row.names = F)
 
 # Save plot
 
@@ -261,7 +250,7 @@ df <- left_join(erlob_trend_short, pop_pre) |>
 main_title <- "Mean rainfall trends during spring migration"
 y_axis <- "Coefficients from LR min-max"
 
-fp <- file.path("./plots/spr_mig/climate/rainfall/", paste0("SM_trends_annualrainfall_minmax_lm", ".png"))
+fp <- file.path("figures/30_spr_mig/climate/rainfall/", paste0("SM_trends_annualrainfall_minmax_lm", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = -10,fp)
 p

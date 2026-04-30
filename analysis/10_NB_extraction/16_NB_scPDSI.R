@@ -41,12 +41,11 @@ for (l in pop_NB){
 
   # Filter erlob trend data for the current population
   erlob_pop <- erlob_trend |> 
-    dplyr::filter(population == p)
+    dplyr::filter(population == l)
   
   # Select longest period for extracting predictor
-  period_min <- min(as.numeric(erlob_pop$pecbms_min), as.numeric(erlob_pop$erlob_short_min), na.rm =T)
   period_max <- max(as.numeric(erlob_pop$pecbms_max), as.numeric(erlob_pop$erlob_short_max), na.rm =T)
-  trend_period <- as.numeric(seq(period_min, period_max))
+  trend_period <- as.numeric(seq(1992, period_max))
   
   for (y in trend_period){
        
@@ -73,7 +72,7 @@ for (l in pop_NB){
       raster <- terra::rast(paste0("data/00_raw_data/climate/drought/scPDSI_cru_ts4_",paste0(year_extract,sep="-",m),".tif"))
       
       spaceunits <- spaceunits |>
-        sf::st_transform(crs(raster))
+        sf::st_transform(terra::crs(raster))
       
       spaceunits[c("mean_scPDSI","Q10_scPDSI")] <- exactextractr::exact_extract(x = raster,
                                                                                 y = spaceunits, 
@@ -95,7 +94,7 @@ for (l in pop_NB){
 print( Sys.time() - start )
 
 # Save intermediate data 
-write.csv(x = pop_year_month, file= "data/01_derived_data/10_winter/climate/drought/11_NB_minmax_pop_year_month_scPDSI.csv", row.names = F)
+write.csv(x = pop_year_month, file= "data/01_derived_data/10_winter/climate/drought/11_NB_1992max_pop_year_month_scPDSI.csv", row.names = F)
 pop_year_month <- read.csv(file= "data/01_derived_data/10_winter/climate/drought/11_NB_minmax_pop_year_month_scPDSI.csv")
 
 pop_year_scPDSI <- pop_year_month |>
@@ -103,10 +102,10 @@ pop_year_scPDSI <- pop_year_month |>
   dplyr::summarise(mean_scPDSI = stats::weighted.mean(x= mean_w_scPDSI,w=day_month,na.rm = TRUE)) |>
   #dplyr::summarise(Q10_scPDSI = stats::weighted.mean(x= Q10_w_scPDSI,w=day_month,na.rm = TRUE)) |>
   dplyr::ungroup() |>
-  dplyr::mutate(year = as.numeric(year))
+  dplyr::mutate(year = as.integer(year))
 
 # Save intermediate data
-write.csv(x = pop_year_scPDSI, file= "data/01_derived_data/10_winter/climate/drought/12_NB_minmax_pop_year_scPDSI.csv", row.names = F)
+write.csv(x = pop_year_scPDSI, file= "data/01_derived_data/10_winter/climate/drought/12_NB_1992max_pop_year_scPDSI.csv", row.names = F)
 
 ## c. Extract drought intensity trends: lm(mean_scPDSI~year) ----
 

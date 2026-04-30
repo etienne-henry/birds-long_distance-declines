@@ -16,7 +16,7 @@ for (l in pop_mig){
   one_pop <- mig_pop_space_units |>
     dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
+  erlob_pop <- erlob_trend |>
     dplyr::filter(population == l)
   
   trend_period <- as.character(seq(2001, erlob_pop$max))
@@ -27,7 +27,7 @@ for (l in pop_mig){
 
     cat("\n",year_extract,"\n")
 
-    raster <- terra::rast(paste0("./data/human_footprint/hfp",
+    raster <- terra::rast(paste0("data/00_raw_data/human_footprint/hfp",
                                  as.character(year_extract),
                                  ".tif"))
 
@@ -54,8 +54,8 @@ for (l in pop_mig){
 }
 
 # Save data
-write.csv(spatial_units_hfp, "./processed_data/20_aut_mig/HFP/21_AM_HFP__2000max.csv",row.names = F)
-spatial_units_hfp <- read.csv( "./processed_data/20_aut_mig/HFP/21_AM_HFP__2000max.csv")
+write.csv(spatial_units_hfp, "data/01_derived_data/20_aut_mig/HFP/21_AM_HFP__2000max.csv",row.names = F)
+spatial_units_hfp <- read.csv( "data/01_derived_data/20_aut_mig/HFP/21_AM_HFP__2000max.csv")
 
 ## b. Extract hfp rate trends: lm(hfp_mean ~year) ----
 
@@ -85,10 +85,10 @@ for (l in list_pop){
 }
 
 # Save data
-write.csv(pop_hfp, "./processed_data/20_aut_mig/HFP/22_AM_HFP__2000max_trends_grids4.csv",row.names = F)
-pop_hfp <- read.csv("./processed_data/20_aut_mig/HFP/22_AM_HFP__2000max_trends_grids4.csv")
+write.csv(pop_hfp, "data/01_derived_data/20_aut_mig/HFP/22_AM_HFP__2000max_trends_grids4.csv",row.names = F)
+pop_hfp <- read.csv("data/01_derived_data/20_aut_mig/HFP/22_AM_HFP__2000max_trends_grids4.csv")
 
-df <- left_join(erlob_trend_short, pop_hfp) |>
+df <- left_join(erlob_trend, pop_hfp) |>
   dplyr::rename(var = coef_lm,
                 trend = short_trend) |>
   dplyr::filter(population != "Emb_hor_BLR" & #2 pts
@@ -101,7 +101,7 @@ df <- left_join(erlob_trend_short, pop_hfp) |>
 main_title <- "Annual HFP trends during fall migration"
 y_axis <- "Coefficients from linear regression 2000-max"
 
-path <- "./plots/aut_mig/HFP"
+path <- "figures/20_aut_mig/HFP"
 
 fp <- file.path(path, paste0("Trends_wmean_2000max_HFP", ".png"))
 
@@ -123,7 +123,7 @@ abs_hfp <- spatial_units_hfp |>
   dplyr::group_by(population) |>
   dplyr::summarise(mean_hfp = mean(mean_w_hfp))
 
-#write.csv(abs_hfp, "./processed_data/20_aut_mig/HFP/23_AM_HFP_mean_grids4.csv",row.names = F)
+#write.csv(abs_hfp, "data/01_derived_data/20_aut_mig/HFP/23_AM_HFP_mean_grids4.csv",row.names = F)
 
 # Save plot
 
@@ -140,7 +140,7 @@ df <- left_join(erlob_trend_short, abs_hfp) |>
 main_title <- "Mean HFP  during fall migration"
 y_axis <- "Mean HFP 2000"
 
-path <- "./plots/aut_mig/HFP/"
+path <- "figures/20_aut_mig/HFP/"
 
 fp <- file.path(path, paste0("Mean_wmean_HFP", ".png"))
 

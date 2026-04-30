@@ -1,28 +1,27 @@
 # 24. scPDSI ----
 
 ## a. Data processing ----
-{
-  data <- data_mig
-  
-  data <- data |>
-    mutate(month = lubridate::month(ymd(dt))) 
-  
-  data$month[data$month == 1] <- "01"
-  data$month[data$month == 2] <- "02"
-  data$month[data$month == 3] <- "03"
-  data$month[data$month == 4] <- "04"
-  data$month[data$month == 5] <- "05"
-  data$month[data$month == 6] <- "06"
-  data$month[data$month == 7] <- "07"
-  data$month[data$month == 8] <- "08"
-  data$month[data$month == 9] <- "09"
-  data$month[data$month == 10] <- "10"
-  data$month[data$month == 11] <- "11"
-  data$month[data$month == 12] <- "12"
-  
-  rm(data_mig)
-  
-}
+
+# CLARIFY DATA_MIG
+data <- data_mig
+
+data <- data |>
+  dplyr::mutate(month = lubridate::month(ymd(dt))) 
+
+data$month[data$month == 1] <- "01"
+data$month[data$month == 2] <- "02"
+data$month[data$month == 3] <- "03"
+data$month[data$month == 4] <- "04"
+data$month[data$month == 5] <- "05"
+data$month[data$month == 6] <- "06"
+data$month[data$month == 7] <- "07"
+data$month[data$month == 8] <- "08"
+data$month[data$month == 9] <- "09"
+data$month[data$month == 10] <- "10"
+data$month[data$month == 11] <- "11"
+data$month[data$month == 12] <- "12"
+
+rm(data_mig)
 
 ## b. Start the extraction loop  ----
 
@@ -40,7 +39,7 @@ for (l in list_pop){
   one_pop <- data |>
     dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
+  erlob_pop <- erlob_trend |>
     dplyr::filter(population == l)
   
   trend_period <- as.numeric(seq(erlob_pop$min, erlob_pop$max))
@@ -69,7 +68,7 @@ for (l in list_pop){
       spaceunits <- isolate_pop_space_units(one_pop_month, su_moll)
       
       #Import raster
-      raster <- terra::rast(paste0("./data/climate/drought/scPDSI_cru_ts4_",
+      raster <- terra::rast(paste0("data/00_raw_data/climate/drought/scPDSI_cru_ts4_",
                                    paste0(year_extract,sep="-",m),
                                    ".tif"))
       
@@ -96,9 +95,9 @@ for (l in list_pop){
 print( Sys.time() - start )
 
 # Save 
-write.csv(x = pop_year_month, file= "./processed_data/20_aut_mig/climate/scPDSI/21_pop_year_minmax_scPDSI.csv", row.names = F)
+write.csv(x = pop_year_month, file= "data/01_derived_data/20_aut_mig/climate/scPDSI/21_pop_year_minmax_scPDSI.csv", row.names = F)
 
-pop_year_month <- read.csv("./processed_data/20_aut_mig/climate/scPDSI/21_pop_year_minmax_scPDSI.csv")
+pop_year_month <- read.csv("data/01_derived_data/20_aut_mig/climate/scPDSI/21_pop_year_minmax_scPDSI.csv")
 
 
 pop_year_scPDSI <- pop_year_month |>
@@ -136,7 +135,7 @@ for (l in list_pop){
 }
 
 # Save data
-write.csv(x = pop_scPDSI, file= "./processed_data/20_aut_mig/climate/scPDSI/22_AM_scPDSI_grid4_minmax_trends_lm.csv", row.names = F)
+write.csv(x = pop_scPDSI, file= "data/01_derived_data/20_aut_mig/climate/scPDSI/22_AM_scPDSI_grid4_minmax_trends_lm.csv", row.names = F)
 
 df <- left_join(erlob_trend_short, pop_scPDSI) |>
   dplyr::rename(var = coef_lm_scPDSI,
@@ -151,7 +150,7 @@ df <- left_join(erlob_trend_short, pop_scPDSI) |>
 main_title <- "Mean annual scPDSI trends during fall migration"
 y_axis <- "Coefficients from LR min-max"
 
-fp <- file.path("./plots/20_aut_mig/climate/scPDSI/", paste0("AM_trends_scPDSI_minmax_lm.csv", ".png"))
+fp <- file.path("figures/20_aut_mig/climate/scPDSI/", paste0("AM_trends_scPDSI_minmax_lm.csv", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = -0.5,fp)
 p

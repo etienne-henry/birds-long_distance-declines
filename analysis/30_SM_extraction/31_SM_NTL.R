@@ -4,10 +4,10 @@
 
 raster_ntl <- function(year_extract){
   ifelse(year_extract %in% c(2014,2015,2016,2017,2018,2019),
-         raster <- terra::rast(paste0("./data/nighttime_light/Harmonized_DN_NTL_",
+         raster <- terra::rast(paste0("data/00_raw_data/nighttime_light/Harmonized_DN_NTL_",
                                       as.character(year_extract),
                                       "_simVIIRS.tif")),
-         raster <- terra::rast(paste0("./data/nighttime_light/Harmonized_DN_NTL_",
+         raster <- terra::rast(paste0("data/00_raw_data/nighttime_light/Harmonized_DN_NTL_",
                                       as.character(year_extract),
                                       "_calDMSP.tif")))
   return(raster)
@@ -21,24 +21,23 @@ pop_spr_mig <- unique(mig_pop_space_units$population)
 
 spatial_units_pp <- extract_wmean_peryear(list_pop = pop_spr_mig, 
                                           pop_space_units = mig_pop_space_units,
-                                          erlob_trend = erlob_trend_short,
+                                          erlob_trend = erlob_trend,
                                           min = 1992,
                                           RASTER = raster_ntl,
                                           year_extract = "n")
 
 # Save data
-write.csv(spatial_units_pp, "./processed_data/spr_mig/nightlight/22_SM_NTL_1992max_grid4_year.csv",row.names = F)
+write.csv(spatial_units_pp, "data/01_derived_data/30_spr_mig/nightlight/32_SM_NTL_1992max_grid4_year.csv",row.names = F)
 
 ### b. Extract NTL trends: lm(ntl~year) ----
 
-spatial_units_pp <- read.csv("./processed_data/spr_mig/nightlight/22_SM_NTL_1992max_grid4_year.csv")
+spatial_units_pp <- read.csv("data/01_derived_data/30_spr_mig/nightlight/32_SM_NTL_1992max_grid4_year.csv")
 
 list_pop <- unique(spatial_units_pp$population)
 
 pop_ntl <- data.frame()
 
-spatial_units_pp <- select_minmax(list_pop,erlob_trend_short,spatial_units_pp)
-
+spatial_units_pp <- select_minmax(list_pop,erlob_trend,spatial_units_pp)
 
 for (l in list_pop){
   
@@ -61,11 +60,11 @@ for (l in list_pop){
 }
 
 # Save data
-write.csv(pop_ntl, "./processed_data/spr_mig/nightlight/23_SM_NTL_minmax_grid4_trends_lm.csv",row.names = F)
+write.csv(pop_ntl, "data/01_derived_data/30_spr_mig/nightlight/33_SM_NTL_minmax_grid4_trends_lm.csv",row.names = F)
 
 # Save plot
 
-pop_ntl <- read.csv("./processed_data/spr_mig/nightlight/23_SM_NTL_1992max_grid4_trends_lm.csv")
+pop_ntl <- read.csv("data/01_derived_data/spr_mig/nightlight/33_SM_NTL_1992max_grid4_trends_lm.csv")
 
 df <- left_join(erlob_trend_short, pop_ntl) |>
   dplyr::rename(var = coef_lm,
@@ -74,7 +73,7 @@ df <- left_join(erlob_trend_short, pop_ntl) |>
 main_title <- "Annual Nightlight trends during spring migration"
 y_axis <- "Coefficients from LR min-max"
 
-path <- "./plots/spr_mig/nightlight"
+path <- "figures/30_spr_mig/nightlight"
 
 fp <- file.path(path, paste0("Trends_wmean_minmax_NTL", ".png"))
 
@@ -95,7 +94,7 @@ abs_NTL <- spatial_units_pp |>
   dplyr::group_by(population) |>
   dplyr::summarise(mean_NTL = mean(mean_w_var))
 
-write.csv(abs_NTL, "./processed_data/spr_mig/nightlight/23_SM_NTL_mean_grid4.csv",row.names = F)
+write.csv(abs_NTL, "data/01_derived_data/30_spr_mig/nightlight/33_SM_NTL_mean_grid4.csv",row.names = F)
 
 # Save plot
 df <- left_join(erlob_trend_short, abs_NTL) |>
@@ -108,7 +107,7 @@ df <- left_join(erlob_trend_short, abs_NTL) |>
 
 main_title <- "Annual Nightlight during spring migration"
 y_axis <- "Mean NTL across trend period"
-path <- "./plots/spr_mig/nightlight/"
+path <- "figures/30_spr_mig/nightlight/"
 fp <- file.path(path, paste0("Mean_NTL", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = 6,fp)

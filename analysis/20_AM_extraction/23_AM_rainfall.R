@@ -1,28 +1,23 @@
 # 23. Rainfall ----
 
-source("analysis/20_AM_extraction/23_AM_rainfall.R")
-
 ## a. Monthly rainfall ----
 
-{
-  levels_m = c(1,2,3,4,5,6,7,8,9,10,11,12)
-  labels_m = c("01","02","03","04","05","06","07","08","09","10","11","12")
-  
-  data_AM <- data_moll |>
-    dplyr::filter(!population %in% c("Pan_hal_ITA", "Cic_cic_KAL")) |>
-    dplyr::filter(period == "aut_mig") |>
-    dplyr::arrange(population) |>
-    mutate(month = factor(lubridate::month(ymd(dt)),
-                          levels = levels_m, 
-                          labels = labels_m)) 
-  
-  
-  data_AM_flt <- data_AM |>
-    dplyr::filter(f_bio_yr !=  "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012" | yday >= 275 ) |>
-    dplyr::filter(population != "Mer_api_BGR" | month != "07") |> 
-    dplyr::filter(population != "Mer_api_BGR" | month != "08")
-  
-}
+levels_m = c(1,2,3,4,5,6,7,8,9,10,11,12)
+labels_m = c("01","02","03","04","05","06","07","08","09","10","11","12")
+
+data_AM <- data_moll |>
+  dplyr::filter(!population %in% c("Pan_hal_ITA", "Cic_cic_KAL")) |>
+  dplyr::filter(period == "aut_mig") |>
+  dplyr::arrange(population) |>
+  mutate(month = factor(lubridate::month(ymd(dt)),
+                        levels = levels_m, 
+                        labels = labels_m)) 
+
+
+data_AM_flt <- data_AM |>
+  dplyr::filter(f_bio_yr !=  "data_001_Cir_gal_ESP.a80423_bioyr_2011_2012" | yday >= 275 ) |>
+  dplyr::filter(population != "Mer_api_BGR" | month != "07") |> 
+  dplyr::filter(population != "Mer_api_BGR" | month != "08")
 
 ### a. Start the loop ----
 
@@ -42,7 +37,7 @@ for (l in list_pop){
   one_pop <- data_AM_flt |>
     dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
+  erlob_pop <- erlob_trend |>
     dplyr::filter(population == l)
   
   trend_period <- as.numeric(seq(erlob_pop$min, erlob_pop$max))
@@ -104,7 +99,7 @@ print( Sys.time() - start )
 
 # Save data
 
-#write.csv(x = pop_year_month, file= "./processed_data/20_aut_mig/climate/rainfall/21_AM_6monthsrainfall_minmax_pop_month.csv", row.names = F)
+#write.csv(x = pop_year_month, file= "data/01_derived_data/20_aut_mig/climate/rainfall/21_AM_6monthsrainfall_minmax_pop_month.csv", row.names = F)
 
 pop_year_pre <- pop_year_month |>
   dplyr::group_by(population, year) |>
@@ -114,8 +109,8 @@ pop_year_pre <- pop_year_month |>
   dplyr::ungroup() |>
   dplyr::mutate(year = as.numeric(year))
 
-write.csv(x = pop_year_pre, file= "./processed_data/20_aut_mig/climate/rainfall/22_AM_6monthsrainfall_minmax_pop_year.csv", row.names = F)
-pop_year_pre <- read.csv("./processed_data/20_aut_mig/climate/rainfall/22_AM_6monthsrainfall_minmax_pop_year.csv")
+write.csv(x = pop_year_pre, file= "data/01_derived_data/20_aut_mig/climate/rainfall/22_AM_6monthsrainfall_minmax_pop_year.csv", row.names = F)
+pop_year_pre <- read.csv("data/01_derived_data/20_aut_mig/climate/rainfall/22_AM_6monthsrainfall_minmax_pop_year.csv")
 
 ### b. Extract precipitation rate trends: lm(pre_med~year) ----
 
@@ -143,7 +138,7 @@ for (l in list_pop){
   
 }
 
-write.csv(x = pop_pre, file= "./processed_data/20_aut_mig/climate/rainfall/23_AM_6monthsrainfall_minmax_grid4_trends_lm.csv", row.names = F)
+write.csv(x = pop_pre, file= "data/01_derived_data/20_aut_mig/climate/rainfall/23_AM_6monthsrainfall_minmax_grid4_trends_lm.csv", row.names = F)
 
 # Save plot
 
@@ -158,29 +153,25 @@ df <- left_join(erlob_trend_short, pop_pre) |>
 main_title <- "Mean rainfall trends 6months before fall migration"
 y_axis <- "Coefficients from LR min-max"
 
-fp <- file.path("./plots/20_aut_mig/climate/rainfall/", paste0("AM_trends_6monthsrainfall_minmax_lm", ".png"))
+fp <- file.path("figures/20_aut_mig/climate/rainfall/", paste0("AM_trends_6monthsrainfall_minmax_lm", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = -2.5,fp)
 p
 
 ## a. Annual rainfall ----
 
+data_aut <- data_mig |>
+  dplyr::mutate(month = lubridate::month(ymd(dt))) 
 
-{
-  data_aut <- data_mig |>
-    dplyr::mutate(month = lubridate::month(ymd(dt))) 
-  
-  data_aut$month[data_aut$month == 1] <- "01"
-  data_aut$month[data_aut$month == 2] <- "02"
-  data_aut$month[data_aut$month == 3] <- "03"
-  data_aut$month[data_aut$month == 4] <- "04"
-  data_aut$month[data_aut$month == 5] <- "05"
-  data_aut$month[data_aut$month == 6] <- "06"
-  data_aut$month[data_aut$month == 7] <- "07"
-  data_aut$month[data_aut$month == 8] <- "08"
-  data_aut$month[data_aut$month == 9] <- "09"
-  
-}
+data_aut$month[data_aut$month == 1] <- "01"
+data_aut$month[data_aut$month == 2] <- "02"
+data_aut$month[data_aut$month == 3] <- "03"
+data_aut$month[data_aut$month == 4] <- "04"
+data_aut$month[data_aut$month == 5] <- "05"
+data_aut$month[data_aut$month == 6] <- "06"
+data_aut$month[data_aut$month == 7] <- "07"
+data_aut$month[data_aut$month == 8] <- "08"
+data_aut$month[data_aut$month == 9] <- "09"
 
 ### a. Start the loop ----
 
@@ -226,7 +217,7 @@ for (l in list_pop){
     
     #' Import raster rainfall
     #' Source: 
-    raster <- terra::rast(paste0("./data/climate/rainfall/cru_ts4_07_",
+    raster <- terra::rast(paste0("data/00_raw_data/climate/rainfall/cru_ts4_07_",
                                  as.character(year_extract),
                                  "_pre.tif"))
     
@@ -252,9 +243,9 @@ print( Sys.time() - start )
 # 12,7 h
 
 # Save data
-write.csv(x = pop_year, file= "./processed_data/20_aut_mig/climate/rainfall/21_AM_rainfall_minmax_annualrainfall_.csv", row.names = F)
+write.csv(x = pop_year, file= "data/01_derived_data/20_aut_mig/climate/rainfall/21_AM_rainfall_minmax_annualrainfall_.csv", row.names = F)
 
-pop_year <- read.csv("./processed_data/20_aut_mig/climate/rainfall/climate/21_AM_rainfall_minmax_annualrainfall_.csv")
+pop_year <- read.csv("data/01_derived_data/20_aut_mig/climate/rainfall/climate/21_AM_rainfall_minmax_annualrainfall_.csv")
 
 ## c. Extract precipitation rate trends: lm(pre_med~year) ----
 
@@ -282,11 +273,11 @@ for (l in list_pop){
   
 }
 
-write.csv(x = pop_pre, file= "./processed_data/20_aut_mig/climate/rainfall/23_AM_rainfall_minmax_annualrainfall_grid4_trends_lm.csv", row.names = F)
+write.csv(x = pop_pre, file= "data/01_derived_data/20_aut_mig/climate/rainfall/23_AM_rainfall_minmax_annualrainfall_grid4_trends_lm.csv", row.names = F)
 
 # Save plot
 
-df <- left_join(erlob_trend_short, pop_pre) |>
+df <- dplyr::left_join(erlob_trend_short, pop_pre) |>
   dplyr::rename(var = coef_lm,
                 trend = short_trend) |>
   dplyr::filter(population != "Emb_hor_BLR" & #2 pts
@@ -297,7 +288,7 @@ df <- left_join(erlob_trend_short, pop_pre) |>
 main_title <- "Mean annual rainfall trends during fall migration"
 y_axis <- "Coefficients from LR min-max"
 
-fp <- file.path("./plots/20_aut_mig/climate/rainfall/", paste0("AM_trends_annualrainfall_minmax_lm", ".png"))
+fp <- file.path("figures/20_aut_mig/climate/rainfall/", paste0("AM_trends_annualrainfall_minmax_lm", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = -2.5,fp)
 p

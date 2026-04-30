@@ -118,7 +118,7 @@ for (p in pop_winter) {
 
 # Calculate and print the total elapsed time
 print(Sys.time() - start)
-# 12,7 h
+# 17 h
 
 # Save intermediate data
 write.csv(

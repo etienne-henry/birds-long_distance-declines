@@ -2,7 +2,8 @@
 
 ## a. Extract mean hunting risk within each spatial unit ----
 
-sps_list <- read.csv2("./data/sps_list.csv") |>
+# NEED CORRECTION
+sps_list <- read.csv2("data/00_raw_data/species/population_to_species.csv") |>
   dplyr::select(Code,Size)
 
 pop_mig <- unique(mig_pop_space_units$population)
@@ -27,15 +28,15 @@ for (l in pop_mig){
   #' Dataset. https://doi.org/10.6084/m9.figshare.19745830.v3
   
   if(sps_s$Size == "S"){
-    raster <- terra::rast("./data/hunting/hunt_small_01.tif")
+    raster <- terra::rast("data/00_raw_data/hunting/hunt_small_01.tif")
     
   } else if (sps_s$Size == "L") {
     
-    raster <- terra::rast("./data/hunting/hunt_large_01.tif")
+    raster <- terra::rast("data/00_raw_data/hunting/hunt_large_01.tif")
   }
   
   d_sf <- one_pop |>
-    st_transform(crs = crs(raster)) |>
+    sf::st_transform(crs = crs(raster)) |>
     dplyr::mutate(population = l)
   
   mean_su <- data.frame(mean_hunt = exactextractr::exact_extract(x = raster , 
@@ -56,25 +57,22 @@ for (l in pop_mig){
   
 }               
 
-write.csv(spatial_units_hunt, "./processed_data/spr_mig/hunting/21_SM_hunting_grids4.csv",row.names = F)
+write.csv(spatial_units_hunt, "data/01_derived_data/30_spr_mig/hunting/31_SM_hunting_grids4.csv",row.names = F)
 
 
 ## b. Relationship to population trends ----
 
-{
-  df <- left_join(erlob_trend_short, spatial_units_hunt) |>
-    dplyr::rename(var = mean_w_hunt,
-                  trend = short_trend) 
-  
-  # Save plot 
-  main_title <- "Relative hunting risk during spring migration"
-  y_axis <- "Weighted mean"
-  
-  path <- "./plots/spr_mig/hunting"
-  
-  fp <- file.path(path, paste0("Relative_huntingrisk_wmean", ".png"))
-  
-  p <- plot_boxplot(df, main_title, y_axis, test_y = 0.2,fp)
-  p
-  
-}
+df <- dplyr::left_join(erlob_trend_short, spatial_units_hunt) |>
+  dplyr::rename(var = mean_w_hunt,
+                trend = short_trend) 
+
+# Save plot 
+main_title <- "Relative hunting risk during spring migration"
+y_axis <- "Weighted mean"
+
+path <- "figures/30_spr_mig/hunting"
+
+fp <- file.path(path, paste0("Relative_huntingrisk_wmean", ".png"))
+
+p <- plot_boxplot(df, main_title, y_axis, test_y = 0.2,fp)
+p

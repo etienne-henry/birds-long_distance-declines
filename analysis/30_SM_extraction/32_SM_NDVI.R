@@ -7,7 +7,7 @@ labels_m = c("01","02","03","04","05","06","07","08","09","10","11","12")
 
 data <- data_mig |>
   dplyr::arrange(population) |>
-  mutate(month = factor(lubridate::month(ymd(dt)),
+  dplyr::mutate(month = factor(lubridate::month(ymd(dt)),
                         levels = levels_m, 
                         labels = labels_m)) |>
   dplyr::filter(population != "Pan_hal_ITA" & population != "Cic_cic_KAL")
@@ -25,7 +25,6 @@ pop_year_month <- data.frame()
 # Start timing the loop process
 start <- Sys.time()
 
-
 # Loop over each population in the dataset
 for (l in list_pop[22:length(list_pop)]) { 
   # Print progress for each population
@@ -36,7 +35,7 @@ for (l in list_pop[22:length(list_pop)]) {
     dplyr::filter(population == l)
   
   # Filter erlob trend data for the current population
-  erlob_pop <- erlob_trend_short |> 
+  erlob_pop <- erlob_trend |> 
     dplyr::filter(population == l)
   
   # Generate sequence of years based on trend period
@@ -66,7 +65,7 @@ for (l in list_pop[22:length(list_pop)]) {
       spaceunits <- isolate_pop_space_units(one_pop_month, su_moll)
       
       # Import the raster corresponding to the specific year and month
-      raster_path <- paste0("./data/NDVI/NDVI_month/", as.character(year_extract), "_", m, "_NDVI.tif")
+      raster_path <- paste0("data/00_raw_data/NDVI/NDVI_month/", as.character(year_extract), "_", m, "_NDVI.tif")
       
       # Try to load the raster and calculate the mean NDVI, catch any errors
       raster_data <- tryCatch({
@@ -106,15 +105,12 @@ for (l in list_pop[22:length(list_pop)]) {
   }
 }
 
-pop_year_montha <- pop_year_month
-
 # Calculate and print the total elapsed time
 print(Sys.time() - start)
 
 # Save data
-# Save data
-write.csv(x = pop_year_month, file= "./processed_data/30_spr_mig/NDVI/31_SM_NDVI__minmax_month.csv", row.names = F)
-pop_year_month <- read.csv("./processed_data/30_spr_mig/NDVI/31_SM_NDVI__minmax_month.csv")
+write.csv(x = pop_year_month, file= "data/01_derived_data/30_spr_mig/NDVI/31_SM_NDVI__minmax_month.csv", row.names = F)
+pop_year_month <- read.csv("data/01_derived_data/30_spr_mig/NDVI/31_SM_NDVI__minmax_month.csv")
 
 pop_year_NDVI <- pop_year_month |>
   dplyr::group_by(population, year) |>
@@ -145,9 +141,9 @@ for (l in list_pop){
   df <- data.frame(population = l, 
                    coef_lm = coef, 
                    pvalue = pvalue)
-  pop_NDVI <- bind_rows(pop_NDVI, df)
+  pop_NDVI <- dplyr::bind_rows(pop_NDVI, df)
   
 }
 
 # Save data
-write.csv(x = pop_NDVI, file= "./processed_data/30_spr_mig/NDVI/32_SM_NDVI_minmax_grid4_trends_lm.csv", row.names = F)
+write.csv(x = pop_NDVI, file= "data/01_derived_data/30_spr_mig/NDVI/32_SM_NDVI_minmax_grid4_trends_lm.csv", row.names = F)

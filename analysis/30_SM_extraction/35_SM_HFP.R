@@ -15,7 +15,7 @@ for (l in pop_mig){
   one_pop <- mig_pop_space_units |>
     dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
+  erlob_pop <- erlob_trend |>
     dplyr::filter(population == l)
   
   trend_period <- as.character(seq(2000, erlob_pop$max))
@@ -24,7 +24,7 @@ for (l in pop_mig){
     
     cat("\n",year,"\n")
     
-    raster <- terra::rast(paste0("./data/human_footprint/hfp",
+    raster <- terra::rast(paste0("data/00_raw_data/human_footprint/hfp",
                                  as.character(year),
                                  ".tif"))
     
@@ -52,8 +52,8 @@ for (l in pop_mig){
 
 
 # Save data
-write.csv(spatial_units_hfp, "./processed_data/spr_mig/HFP/21_SM_HFP__2000max.csv",row.names = F)
-spatial_units_hfp <- read.csv( "./processed_data/spr_mig/HFP/21_SM_HFP__2000max.csv")
+write.csv(spatial_units_hfp, "data/01_derived_data/30_spr_mig/HFP/31_SM_HFP__2000max.csv",row.names = F)
+spatial_units_hfp <- read.csv( "data/01_derived_data/30_spr_mig/HFP/31_SM_HFP__2000max.csv")
 
 ## b. Extract hfp rate trends: lm(hfp_mean ~year) ----
 
@@ -78,60 +78,54 @@ for (l in list_pop){
   df <- data.frame(population = l, 
                    coef_lm = coef, 
                    pvalue = pvalue)
-  pop_hfp <- bind_rows(pop_hfp, df)
+  pop_hfp <- dplyr::bind_rows(pop_hfp, df)
   
 }
 
 # Save data
-write.csv(pop_hfp, "./processed_data/spr_mig/HFP/22_SM_HFP__2000max_trends_grids4.csv",row.names = F)
-pop_hfp <- read.csv("./processed_data/spr_mig/HFP/22_SM_HFP__2000max_trends_grids4.csv")
+write.csv(pop_hfp, "data/01_derived_data/30_spr_mig/HFP/32_SM_HFP__2000max_trends_grids4.csv",row.names = F)
+pop_hfp <- read.csv("data/01_derived_data/spr30_spr_mig_mig/HFP/32_SM_HFP__2000max_trends_grids4.csv")
 
-df <- left_join(erlob_trend_short, pop_hfp) |>
+df <- dplyr::left_join(erlob_trend, pop_hfp) |>
   dplyr::rename(var = coef_lm,
                 trend = short_trend) 
-
 
 # Save plot 
 main_title <- "Annual HFP trends during spring migration"
 y_axis <- "Coefficients from linear regression 2000-max"
 
-path <- "./plots/spr_mig/HFP"
+path <- "figures/30_spr_mig/HFP"
 
 fp <- file.path(path, paste0("Trends_wmean_2000max_HFP", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = -0.2,fp)
 p
 
-
-
 ## c. mean HFP year ----
 
 list_pop <- unique(spatial_units_hfp$population)
 spatial_units_hfp <- select_minmax(list_pop = list_pop,
-                                   erlob_trend = erlob_trend_short,
+                                   erlob_trend = erlob_trend,
                                    spatial_units_year_var = spatial_units_hfp)
 
 mean_pop_HFP <- spatial_units_hfp |>
   dplyr::group_by(population) |>
   dplyr::summarise(mean_hfp = mean(mean_w_hfp))
 
-write.csv(mean_pop_HFP, "./processed_data/spr_mig/HFP/22_SM_HFP__mean_grids4.csv",row.names = F)
+write.csv(mean_pop_HFP, "data/01_derived_data/30_spr_mig/HFP/32_SM_HFP__mean_grids4.csv",row.names = F)
 
 # Save plot 
 
-{
-  df <- left_join(erlob_trend_short, mean_pop_HFP) |>
-    dplyr::rename(var = mean_hfp,
-                  trend = short_trend)
-  
-  main_title <- "Mean HFP  during spring migration"
-  y_axis <- "Mean HFP across trend period"
-  
-  path <- "./plots/spr_mig/HFP/"
-  
-  fp <- file.path(path, paste0("SM_Mean_wmean_HFP", ".png"))
-  
-  p <- plot_boxplot(df, main_title, y_axis, test_y = 5,fp)
-  p
-  
-}
+df <- left_join(erlob_trend_short, mean_pop_HFP) |>
+  dplyr::rename(var = mean_hfp,
+                trend = short_trend)
+
+main_title <- "Mean HFP  during spring migration"
+y_axis <- "Mean HFP across trend period"
+
+path <- "figures/30_spr_mig/HFP/"
+
+fp <- file.path(path, paste0("SM_Mean_wmean_HFP", ".png"))
+
+p <- plot_boxplot(df, main_title, y_axis, test_y = 5,fp)
+p

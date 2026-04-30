@@ -2,7 +2,8 @@
 
 ## a. Extract mean hunting risk within each spatial unit ----
 
-sps_list <- read.csv2("./data/sps_list.csv") |>
+# NEEDS CORRECTION
+sps_list <- read.csv2("data/00_raw_data/species/population_to_species.csv") |>
   dplyr::select(Code,Size)
 
 pop_mig <- unique(mig_pop_space_units$population)
@@ -16,7 +17,7 @@ for (l in pop_mig){
   one_pop <- mig_pop_space_units |>
     dplyr::filter(population == l)
   
-  erlob_pop <- erlob_trend_short |>
+  erlob_pop <- erlob_trend |>
     dplyr::filter(population == l)
   
   sps_s <- sps_list |>
@@ -27,11 +28,11 @@ for (l in pop_mig){
   #' Dataset. https://doi.org/10.6084/m9.figshare.19745830.v3
   
   if(sps_s$Size == "S"){
-    raster <- terra::rast("./data/hunting/hunt_small_01.tif")
+    raster <- terra::rast("data/00_raw_data/hunting/hunt_small_01.tif")
 
   } else if (sps_s$Size == "L") {
     
-    raster <- terra::rast("./data/hunting/hunt_large_01.tif")
+    raster <- terra::rast("data/00_raw_data/hunting/hunt_large_01.tif")
   }
   
   d_sf <- one_pop |>
@@ -56,7 +57,7 @@ for (l in pop_mig){
 
 }               
 
-write.csv(spatial_units_hunt, "./processed_data/20_aut_mig/hunting/21_AM_hunting_grids4.csv",row.names = F)
+write.csv(spatial_units_hunt, "data/01_derived_data/20_aut_mig/hunting/21_AM_hunting_grids4.csv",row.names = F)
 
 
 
@@ -75,65 +76,10 @@ df <- left_join(erlob_trend_short, spatial_units_hunt) |>
 main_title <- "Relative hunting risk during fall migration"
 y_axis <- "Weighted mean"
 
-path <- "./plots/20_aut_mig/hunting"
+path <- "figures/20_aut_mig/hunting"
 
 fp <- file.path(path, paste0("Relative_huntingrisk_wmean", ".png"))
 
 p <- plot_boxplot(df, main_title, y_axis, test_y = 0.05,fp)
 p
 
-# VIII. Powerlines ----
-
-## a. Extract powerlines km risk within each spatial unit ----
-
-list_pop <- unique(mig_pop_space_units$population)
-
-power_lines <- sf::st_read(dsn="./data/powerlines/osm_power_tmm/osm_power_tmm.shp") |>
-  st_transform(crs = "ESRI:54009") 
-
-pop_power <- data.frame()
-
-for (l in list_pop){
-  
-  cat(l, round(match(l,list_pop)*100/length(list_pop), digits=1),"%")
-  
-  one_pop <- mig_pop_space_units |>
-    dplyr::filter(population == l)
-  
-  int <- st_intersection(power_lines,one_pop) |>
-    group_by(population,seqnum,day_presence_w) |>
-    summarize(geometry = st_union(geometry)) |>
-    ungroup() |>
-    mutate(len = tapply(st_length(.), .$seqnum,sum) ) |> st_drop_geometry()
-  
-  power <- data.frame(population = l, 
-                      mean_w_pl = weighted.mean(int$len,
-                                                int$day_presence_w,
-                                                na.rm = TRUE),
-                      med_pl = median(int$len,
-                                      na.rm = TRUE)) 
-  
-  pop_power <- rbind(pop_power,power)
-  
-}               
-write.csv(x = pop_power, file= "./processed_data/20_aut_mig/powerlines/21_AM_powerlines.csv", row.names = F)
-
-
-## b. Relation to population trends ----
-{
-  df <- left_join(erlob_trend_short, pop_power) |>
-    dplyr::rename(var = mean_w_pl,
-                  trend = short_trend)
-  
-  # Save plot 
-  main_title <- "KM powerlines over fall migration route "
-  y_axis <- "Median"
-  
-  path <- "./plots/20_aut_mig/powerlines/"
-  
-  fp <- file.path(path, paste0("AM_kmpowerlines_wmean", ".png"))
-  
-  p <- plot_boxplot(df, main_title, y_axis, test_y = 4e+07,fp)
-  p
-}
-                     

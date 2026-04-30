@@ -35,7 +35,7 @@ for (l in list_pop) {
     dplyr::filter(population == l)
   
   # Filter erlob trend data for the current population
-  erlob_pop <- erlob_trend_short |> 
+  erlob_pop <- erlob_trend |> 
     dplyr::filter(population == l)
   
   # Generate sequence of years based on trend period
@@ -65,7 +65,7 @@ for (l in list_pop) {
       spaceunits <- isolate_pop_space_units(one_pop_month, su_moll)
       
       # Import the raster corresponding to the specific year and month
-      raster_path <- paste0("./data/NDVI/NDVI_month/", as.character(year_extract), "_", m, "_NDVI.tif")
+      raster_path <- paste0("data/00_raw_data/NDVI/NDVI_month/", as.character(year_extract), "_", m, "_NDVI.tif")
       
       # Try to load the raster and calculate the mean NDVI, catch any errors
       raster_data <- tryCatch({
@@ -110,9 +110,9 @@ for (l in list_pop) {
 print(Sys.time() - start)
 
 # Save data
-write.csv(x = pop_year_month, file= "./processed_data/20_aut_mig/NDVI/21_AM_NDVI__minmax_month.csv", row.names = F)
+write.csv(x = pop_year_month, file= "data/01_derived_data/20_aut_mig/NDVI/21_AM_NDVI__minmax_month.csv", row.names = F)
 
-pop_year_month <- read.csv("./processed_data/20_aut_mig/NDVI/21_AM_NDVI__minmax_month.csv")
+pop_year_month <- read.csv("data/01_derived_data/20_aut_mig/NDVI/21_AM_NDVI__minmax_month.csv")
 
 pop_year_NDVI <- pop_year_month |>
   dplyr::group_by(population, year) |>
@@ -149,4 +149,4 @@ for (l in list_pop){
 
 
 # Save data
-write.csv(x = pop_NDVI, file= "./processed_data/20_aut_mig/NDVI/22_AM_NDVI_minmax_grid4_trends_lm.csv", row.names = F)
+write.csv(x = pop_NDVI, file= "data/01_derived_data/20_aut_mig/NDVI/22_AM_NDVI_minmax_grid4_trends_lm.csv", row.names = F)
